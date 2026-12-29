@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 5 of 11.
+**Status:** stage 1 of 12, task 6 of 11.
 
 ## Run it
 

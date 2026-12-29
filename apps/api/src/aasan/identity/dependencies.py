@@ -50,6 +50,10 @@ class Access:
         session = await self.current_session(request)
         return CurrentUser(user_id=session.user_id, roles=session.tokens.roles)
 
+    async def current_user_id(self, request: Request) -> UUID:
+        """For other modules, which need to know who is asking but nothing more."""
+        return (await self.current_user(request)).user_id
+
     def require_role(self, role: Role) -> Callable[..., Awaitable[CurrentUser]]:
         async def check(
             user: Annotated[CurrentUser, Depends(self.current_user)],

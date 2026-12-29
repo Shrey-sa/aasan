@@ -11,7 +11,7 @@ ALLOWED_INVISIBLE = "\u200c\u200d"
 def _one_plain_line(value: str) -> str:
     """Refuse line breaks, and invisible characters that can disguise a name."""
     if not all(letter.isprintable() or letter in ALLOWED_INVISIBLE for letter in value):
-        raise ValueError("Use one line of plain text")
+        raise ValueError("Use plain text, without hidden characters")
     return value
 
 
@@ -19,3 +19,14 @@ def _one_plain_line(value: str) -> str:
 PlainLine = Annotated[
     str, StringConstraints(strip_whitespace=True), AfterValidator(_one_plain_line)
 ]
+
+
+def _plain_lines(value: str) -> str:
+    """The same for longer text, where line breaks are welcome."""
+    value = value.replace("\r\n", "\n")
+    for line in value.split("\n"):
+        _one_plain_line(line)
+    return value
+
+
+PlainText = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(_plain_lines)]

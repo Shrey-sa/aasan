@@ -13,11 +13,13 @@ dependencies = [
     "redis>=8.2,<9",
     "sqlalchemy[asyncio]>=2.1,<2.2",
     "structlog>=26.1,<27",
+    "tzdata>=2026.1",
     "uvicorn>=0.58,<0.59",
 ]
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.179,<7",
     "import-linter>=2.18,<3",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",
