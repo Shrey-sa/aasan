@@ -8,6 +8,9 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aasan.catalogue.repository import PostgresEventRepository, PostgresVenueRepository
+from aasan.catalogue.routes import create_catalogue_router
+from aasan.catalogue.service import CatalogueService
 from aasan.identity.dependencies import Access
 from aasan.identity.keycloak_admin import KeycloakRoleGranter
 from aasan.identity.keycloak_http import KeycloakHttp
@@ -75,6 +78,14 @@ def create_app(
             audit=PostgresAuditLog(db),
         )
 
+    def catalogue_service(db: AsyncSession) -> CatalogueService:
+        return CatalogueService(
+            organisers=organiser_service(db),
+            venues=PostgresVenueRepository(db),
+            events=PostgresEventRepository(db),
+            clock=clock,
+        )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
@@ -98,6 +109,13 @@ def create_app(
     )
     app.include_router(
         create_organiser_router(organisers_for=organiser_service, access=access), prefix=API_PREFIX
+    )
+
+    app.include_router(
+        create_catalogue_router(
+            catalogue_for=catalogue_service, current_user_id=access.current_user_id
+        ),
+        prefix=API_PREFIX,
     )
 
     @app.get("/healthz", tags=["operations"])

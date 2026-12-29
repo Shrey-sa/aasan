@@ -8,6 +8,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 # Importing a module that defines tables adds them to the metadata.
+import aasan.catalogue.repository
 import aasan.identity.repository
 import aasan.shared.audit_repository  # noqa: F401
 from aasan.shared.config import DatabaseSettings, load_settings

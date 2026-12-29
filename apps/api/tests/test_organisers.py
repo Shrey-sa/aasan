@@ -12,46 +12,11 @@ from aasan.identity.organisers import OrganiserService
 from aasan.identity.repository import PostgresOrganiserRepository
 from aasan.shared.audit_repository import PostgresAuditLog
 from aasan.shared.db import Database
-from tests.conftest import new_browser
 from tests.fake_keycloak import FakeKeycloak
-from tests.signing_in import ME, outcome, sign_in
+from tests.signing_in import ME, Person, arrive, outcome
 
 APPLY = "/api/v1/organisers"
 REVIEW = "/api/v1/admin/organisers"
-
-
-class Person:
-    """Somebody with their own browser, already signed in."""
-
-    def __init__(self, browser: httpx2.AsyncClient, csrf_token: str, subject: str) -> None:
-        self.browser = browser
-        self.subject = subject
-        self._headers = {"X-CSRF-Token": csrf_token}
-
-    async def post(self, path: str, body: Any = None) -> httpx2.Response:
-        return await self.browser.post(path, json=body, headers=self._headers)
-
-    async def get(self, path: str, **query: Any) -> httpx2.Response:
-        return await self.browser.get(path, params=query)
-
-    async def me(self) -> dict[str, Any]:
-        response = await self.browser.get(ME)
-        assert response.status_code == 200
-        body: dict[str, Any] = response.json()
-        return body
-
-
-async def arrive(app: FastAPI, keycloak: FakeKeycloak, name: str, *roles: str) -> Person:
-    browser, subject = new_browser(app), name.lower()
-    token = await sign_in(
-        browser,
-        keycloak,
-        subject=subject,
-        email=f"{subject}@example.com",
-        name=name,
-        roles=("customer", *roles),
-    )
-    return Person(browser, token, subject)
 
 
 @pytest.fixture

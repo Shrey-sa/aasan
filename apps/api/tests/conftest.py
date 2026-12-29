@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
+from hypothesis import settings as hypothesis_settings
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -23,6 +24,10 @@ from aasan.shared.db import Database
 from tests.fake_keycloak import FakeKeycloak
 
 API_ROOT = Path(__file__).parents[1]
+# Loading a time zone for the first time can be slow, which is not a failure.
+hypothesis_settings.register_profile("aasan", deadline=None)
+hypothesis_settings.load_profile("aasan")
+
 SERVER_URL_VARIABLE = "AASAN_TEST_DATABASE_SERVER_URL"
 REDIS_URL_VARIABLE = "AASAN_TEST_REDIS_URL"
 
