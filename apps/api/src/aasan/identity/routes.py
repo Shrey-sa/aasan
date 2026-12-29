@@ -1,7 +1,7 @@
 """Web addresses for signing in and out. HTTP only: decisions are made in the services."""
 
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Depends, Response
@@ -10,7 +10,15 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aasan.identity.dependencies import SESSION_COOKIE, Access, OpenSession
-from aasan.identity.domain import SESSION_LIFETIME, Role, Session, new_secret
+from aasan.identity.domain import (
+    SESSION_LIFETIME,
+    Organiser,
+    OrganiserStatus,
+    Role,
+    Session,
+    new_secret,
+)
+from aasan.identity.organisers import OrganiserService
 from aasan.identity.service import SessionService, SignInService
 from aasan.shared.db import DbSession
 
@@ -23,17 +31,37 @@ BrowserKey = Annotated[str | None, Cookie(alias=BROWSER_COOKIE)]
 SessionToken = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
 
 
+class MyOrganiser(BaseModel):
+    """What applicants may see about their own application."""
+
+    id: UUID
+    name: str
+    status: OrganiserStatus
+    decision_reason: str | None
+
+    @classmethod
+    def of(cls, organiser: Organiser) -> Self:
+        return cls(
+            id=organiser.id,
+            name=organiser.name,
+            status=organiser.status,
+            decision_reason=organiser.decision_reason,
+        )
+
+
 class Me(BaseModel):
     user_id: UUID
     email: str
     display_name: str
     roles: list[Role]
     csrf_token: str
+    organiser: MyOrganiser | None
 
 
 def create_identity_router(
     *,
     sign_in_for: Callable[[AsyncSession], SignInService],
+    organisers_for: Callable[[AsyncSession], OrganiserService],
     sessions: SessionService,
     access: Access,
 ) -> APIRouter:
@@ -84,16 +112,20 @@ def create_identity_router(
 
     @router.get("/me")
     async def me(
-        response: Response, session: Annotated[Session, Depends(access.current_session)]
+        db: DbSession,
+        response: Response,
+        session: Annotated[Session, Depends(access.current_session)],
     ) -> Me:
         """Describe the signed-in person, with the token that their changes must carry."""
         response.headers.update(NO_STORE)
+        organiser = await organisers_for(db).for_user(session.user_id)
         return Me(
             user_id=session.user_id,
             email=session.tokens.email,
             display_name=session.tokens.display_name,
             roles=sorted(session.tokens.roles),
             csrf_token=session.csrf_token,
+            organiser=None if organiser is None else MyOrganiser.of(organiser),
         )
 
     return router

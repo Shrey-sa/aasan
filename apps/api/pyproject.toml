@@ -69,6 +69,7 @@ name = "Business rules do not import frameworks"
 type = "forbidden"
 source_modules = [
     "aasan.identity.domain",
+    "aasan.identity.organisers",
     "aasan.identity.service",
     "aasan.catalogue.domain",
     "aasan.catalogue.service",

@@ -5,7 +5,6 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-import httpx2
 import structlog
 from joserfc import jwt
 from joserfc.errors import JoseError
@@ -16,8 +15,8 @@ from aasan.identity.domain import (
     SignInEnded,
     TokenSet,
     login_failed,
-    login_unavailable,
 )
+from aasan.identity.keycloak_http import KeycloakHttp
 from aasan.shared.clock import Clock
 
 # Only this kind of signature is accepted, whatever the token itself claims to use.
@@ -31,20 +30,16 @@ class KeycloakIdentityProvider:
     def __init__(
         self,
         *,
-        client: httpx2.AsyncClient,
+        http: KeycloakHttp,
         clock: Clock,
         issuer: str,
-        internal_url: str,
         client_id: str,
-        client_secret: str,
         redirect_uri: str,
     ) -> None:
-        self._client = client
+        self._http = http
         self._clock = clock
         self._issuer = issuer
-        self._internal = f"{internal_url}/protocol/openid-connect"
         self._client_id = client_id
-        self._client_secret = client_secret
         self._redirect_uri = redirect_uri
         self._keys: KeySet | None = None
 
@@ -67,7 +62,7 @@ class KeycloakIdentityProvider:
 
     async def exchange_code(self, *, code: str, code_verifier: str, nonce: str) -> TokenSet:
         try:
-            answer = await self._ask_as_client(
+            answer = await self._http.openid_post(
                 "/token",
                 {
                     "grant_type": "authorization_code",
@@ -81,7 +76,7 @@ class KeycloakIdentityProvider:
             raise login_failed() from None
 
     async def refresh(self, refresh_token: str) -> TokenSet:
-        answer = await self._ask_as_client(
+        answer = await self._http.openid_post(
             "/token", {"grant_type": "refresh_token", "refresh_token": refresh_token}
         )
         # There is no nonce to compare: this answers us, not a browser.
@@ -89,7 +84,7 @@ class KeycloakIdentityProvider:
 
     async def end_session(self, refresh_token: str) -> None:
         with suppress(SignInEnded):
-            await self._ask_as_client("/logout", {"refresh_token": refresh_token})
+            await self._http.openid_post("/logout", {"refresh_token": refresh_token})
 
     async def _read_tokens(self, answer: Any, *, nonce: str | None) -> TokenSet:
         try:
@@ -137,29 +132,4 @@ class KeycloakIdentityProvider:
         return self._keys
 
     async def _load_keys(self) -> None:
-        self._keys = KeySet.import_key_set((await self._ask("GET", "/certs")).json())
-
-    async def _ask_as_client(self, path: str, form: dict[str, str]) -> httpx2.Response:
-        return await self._ask("POST", path, auth=(self._client_id, self._client_secret), data=form)
-
-    async def _ask(self, method: str, path: str, **options: Any) -> httpx2.Response:
-        try:
-            response = await self._client.request(method, self._internal + path, **options)
-        except httpx2.HTTPError as error:
-            log.warning("keycloak_unreachable", reason=type(error).__name__)
-            raise login_unavailable() from None
-        if response.is_success:
-            return response
-        reason = _oauth_error(response)
-        log.warning("keycloak_refused", status=response.status_code, reason=reason)
-        if reason == "invalid_grant":
-            raise SignInEnded
-        # Anything else is a fault or a wrong setting of ours. It says nothing about the person.
-        raise login_unavailable()
-
-
-def _oauth_error(response: httpx2.Response) -> str | None:
-    try:
-        return str(response.json()["error"])
-    except (KeyError, TypeError, ValueError):
-        return None
+        self._keys = KeySet.import_key_set(await self._http.openid_get("/certs"))

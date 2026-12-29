@@ -53,6 +53,30 @@ class SignInAttempt:
     browser_key_hash: str
 
 
+class OrganiserStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True)
+class Applicant:
+    user_id: UUID
+    subject: str
+    email: str
+    display_name: str
+
+
+@dataclass(frozen=True)
+class Organiser:
+    id: UUID
+    name: str
+    status: OrganiserStatus
+    created_at: datetime
+    decision_reason: str | None
+    applicant: Applicant
+
+
 class SignInEnded(Exception):  # noqa: N818 - an answer from Keycloak, not a fault
     """Keycloak will not renew this sign-in: it expired, or the account was disabled."""
 
@@ -67,6 +91,28 @@ def csrf_failed() -> AppError:
 
 def forbidden() -> AppError:
     return AppError("forbidden", 403, "You do not have access to this.")
+
+
+def already_applied() -> AppError:
+    return AppError("already_applied", 409, "You have already applied to be an organiser.")
+
+
+def already_decided() -> AppError:
+    return AppError("already_decided", 409, "Someone has already decided on this application.")
+
+
+def own_application() -> AppError:
+    return AppError("own_application", 403, "Another admin must decide on your application.")
+
+
+def organiser_not_found() -> AppError:
+    return AppError("not_found", 404, "This organiser does not exist.")
+
+
+def identity_unavailable() -> AppError:
+    return AppError(
+        "identity_unavailable", 502, "The sign-in system did not respond. Nothing was changed."
+    )
 
 
 def login_failed() -> AppError:
