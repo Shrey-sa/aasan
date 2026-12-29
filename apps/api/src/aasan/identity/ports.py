@@ -4,7 +4,14 @@ from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 from uuid import UUID
 
-from aasan.identity.domain import Session, SignInAttempt, TokenSet
+from aasan.identity.domain import (
+    Organiser,
+    OrganiserStatus,
+    Role,
+    Session,
+    SignInAttempt,
+    TokenSet,
+)
 
 
 class IdentityProvider(Protocol):
@@ -62,4 +69,38 @@ class SessionStore(Protocol):
 class UserRepository(Protocol):
     async def save_from_sign_in(self, *, subject: str, email: str, display_name: str) -> UUID:
         """Add the user, or refresh their details, and return our own ID for them."""
+        ...
+
+
+class RoleGranter(Protocol):
+    async def grant_role(self, subject: str, role: Role) -> None:
+        """Give a role. Doing it twice is harmless."""
+        ...
+
+
+class SignsPeopleOut(Protocol):
+    async def sign_out_everywhere(self, user_id: UUID) -> None: ...
+
+
+class OrganiserRepository(Protocol):
+    async def add(self, *, user_id: UUID, name: str) -> Organiser | None:
+        """Save a new application, or return None if this user already has one."""
+        ...
+
+    async def for_user(self, user_id: UUID) -> Organiser | None: ...
+
+    async def lock(self, organiser_id: UUID) -> Organiser | None:
+        """Read an organiser and make others wait until this request is finished."""
+        ...
+
+    async def reopen(self, organiser_id: UUID, *, name: str) -> Organiser: ...
+
+    async def decide(
+        self, organiser_id: UUID, *, status: OrganiserStatus, by: UUID, reason: str | None
+    ) -> Organiser: ...
+
+    async def page(
+        self, status: OrganiserStatus, *, page: int, page_size: int
+    ) -> tuple[list[Organiser], int]:
+        """Return one page, oldest first, and the total number."""
         ...

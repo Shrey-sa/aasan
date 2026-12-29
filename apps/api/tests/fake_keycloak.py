@@ -30,6 +30,9 @@ class FakeKeycloak:
         self.renewal_seconds = 0.0
         self.refuse_renewals: str | None = None  # An OAuth error code, such as "invalid_grant".
         self.ended_sessions: list[str] = []
+        self.granted_roles: set[tuple[str, str]] = set()  # (subject, role)
+        self.admin_failure: int | Exception | None = None
+        self.admin_seconds = 0.0
         self._settings = settings
         self._clock = clock
         self._refresh_tokens: dict[str, dict[str, Any]] = {}
@@ -67,6 +70,8 @@ class FakeKeycloak:
             raise self.failure
         if self.failure is not None:
             return httpx2.Response(self.failure, text="<html>broken</html>")
+        if "/admin/realms/" in str(request.url):
+            return await self._administer(request)
         base = self._settings.oidc_internal_url + "/protocol/openid-connect"
         if str(request.url) == f"{base}/certs":
             self.key_requests += 1
@@ -84,7 +89,33 @@ class FakeKeycloak:
         self.token_requests.append(form)
         if form["grant_type"] == "refresh_token":
             return await self._renew(form)
+        if form["grant_type"] == "client_credentials":
+            token = "admin-token" if form.get("scope") == "kc-admin-api" else "ordinary-token"
+            return httpx2.Response(200, json={"access_token": token, "expires_in": 300})
         return self._exchange(form)
+
+    async def _administer(self, request: httpx2.Request) -> httpx2.Response:
+        """Role mappings, answered in the way the real Keycloak 26.8 does."""
+        await asyncio.sleep(self.admin_seconds)
+        if isinstance(self.admin_failure, Exception):
+            raise self.admin_failure
+        if self.admin_failure is not None:
+            return httpx2.Response(self.admin_failure, json={"error": "failed"})
+        if request.headers.get("Authorization") != "Bearer admin-token":
+            return httpx2.Response(401, json={"error": "HTTP 401 Unauthorized"})
+        base = self._settings.oidc_internal_url.replace("/realms/", "/admin/realms/") + "/users/"
+        subject, _, rest = str(request.url).removeprefix(base).partition("/")
+        roles = [{"id": f"id-of-{name}", "name": name} for name in ("customer", "organiser")]
+        granted = [role for role in roles if (subject, role["name"]) in self.granted_roles]
+        if request.method == "GET" and rest == "role-mappings/realm/available":
+            return httpx2.Response(200, json=[role for role in roles if role not in granted])
+        if request.method == "GET" and rest == "role-mappings/realm":
+            return httpx2.Response(200, json=granted)
+        assert (request.method, rest) == ("POST", "role-mappings/realm")
+        for role in json.loads(request.content):
+            assert role in roles
+            self.granted_roles.add((subject, role["name"]))
+        return httpx2.Response(204)
 
     def _knows_client(self, request: httpx2.Request) -> bool:
         credentials = f"{self._settings.oidc_client_id}:test-client-secret"

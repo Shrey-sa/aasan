@@ -1,6 +1,5 @@
 import asyncio
-from typing import Annotated, Any
-from urllib.parse import parse_qs, urlsplit
+from typing import Annotated
 
 import httpx2
 import pytest
@@ -11,8 +10,8 @@ from aasan.identity.dependencies import Access, CurrentUser
 from aasan.identity.domain import Role
 from tests.conftest import FakeClock, new_browser
 from tests.fake_keycloak import FakeKeycloak
+from tests.signing_in import ME, outcome, sign_in
 
-ME = "/api/v1/me"
 LOGOUT = "/api/v1/auth/logout"
 LOGOUT_ALL = "/api/v1/auth/logout-all"
 
@@ -34,25 +33,6 @@ def routes(app: FastAPI) -> list[str]:
     return changes
 
 
-async def sign_in(browser: httpx2.AsyncClient, keycloak: FakeKeycloak, **person: Any) -> str:
-    """Sign in and return the CSRF token."""
-    response = await browser.get("/api/v1/auth/login")
-    address = response.headers["Location"]
-    response = await browser.get(
-        "/api/v1/auth/callback",
-        params={
-            "state": parse_qs(urlsplit(address).query)["state"][0],
-            "code": keycloak.sign_in(address, **person),
-        },
-    )
-    assert response.status_code == 303
-    return str((await browser.get(ME)).json()["csrf_token"])
-
-
-def outcome(response: httpx2.Response) -> tuple[int, str]:
-    return response.status_code, response.json()["error"]["code"]
-
-
 async def test_me_describes_the_signed_in_person(
     client: httpx2.AsyncClient, keycloak: FakeKeycloak
 ) -> None:
@@ -67,6 +47,7 @@ async def test_me_describes_the_signed_in_person(
         "email": "asha@example.com",
         "display_name": "Asha Rao",
         "roles": ["admin", "customer"],
+        "organiser": None,
         "csrf_token": csrf_token,
     }
 

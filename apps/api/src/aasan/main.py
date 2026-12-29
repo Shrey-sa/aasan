@@ -9,11 +9,16 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aasan.identity.dependencies import Access
+from aasan.identity.keycloak_admin import KeycloakRoleGranter
+from aasan.identity.keycloak_http import KeycloakHttp
 from aasan.identity.oidc import KeycloakIdentityProvider
-from aasan.identity.repository import PostgresUserRepository
+from aasan.identity.organiser_routes import create_organiser_router
+from aasan.identity.organisers import OrganiserService
+from aasan.identity.repository import PostgresOrganiserRepository, PostgresUserRepository
 from aasan.identity.routes import create_identity_router
 from aasan.identity.service import SessionService, SignInService
 from aasan.identity.sessions import RedisSessionStore, RedisSignInAttemptStore
+from aasan.shared.audit_repository import PostgresAuditLog
 from aasan.shared.clock import Clock, SystemClock
 from aasan.shared.config import Settings, load_settings
 from aasan.shared.db import Database
@@ -35,13 +40,17 @@ def create_app(
     database = Database(str(settings.database_url))
     redis = Redis.from_url(str(settings.redis_url), socket_timeout=2, socket_connect_timeout=2)
     keycloak_client = httpx2.AsyncClient(transport=keycloak_transport, timeout=5)
-    keycloak = KeycloakIdentityProvider(
+    keycloak_http = KeycloakHttp(
         client=keycloak_client,
-        clock=clock,
-        issuer=settings.oidc_issuer,
         internal_url=settings.oidc_internal_url,
         client_id=settings.oidc_client_id,
         client_secret=settings.oidc_client_secret.get_secret_value(),
+    )
+    keycloak = KeycloakIdentityProvider(
+        http=keycloak_http,
+        clock=clock,
+        issuer=settings.oidc_issuer,
+        client_id=settings.oidc_client_id,
         redirect_uri=f"{settings.public_url}{API_PREFIX}/auth/callback",
     )
 
@@ -58,6 +67,14 @@ def create_app(
             clock=clock,
         )
 
+    def organiser_service(db: AsyncSession) -> OrganiserService:
+        return OrganiserService(
+            organisers=PostgresOrganiserRepository(db),
+            roles=KeycloakRoleGranter(keycloak_http),
+            sessions=sessions,
+            audit=PostgresAuditLog(db),
+        )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
@@ -71,8 +88,16 @@ def create_app(
     app.state.access = access
     install_web(app)
     app.include_router(
-        create_identity_router(sign_in_for=sign_in_service, sessions=sessions, access=access),
+        create_identity_router(
+            sign_in_for=sign_in_service,
+            organisers_for=organiser_service,
+            sessions=sessions,
+            access=access,
+        ),
         prefix=API_PREFIX,
+    )
+    app.include_router(
+        create_organiser_router(organisers_for=organiser_service, access=access), prefix=API_PREFIX
     )
 
     @app.get("/healthz", tags=["operations"])

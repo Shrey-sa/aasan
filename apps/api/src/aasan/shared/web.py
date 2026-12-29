@@ -3,10 +3,11 @@
 import re
 from http import HTTPStatus
 from time import perf_counter
+from typing import Annotated
 from uuid import uuid4
 
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.exceptions import RequestValidationError
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -18,6 +19,10 @@ from aasan.shared.errors import AppError
 
 REQUEST_ID_HEADER = "X-Request-ID"
 SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+# For lists that are read page by page.
+PageNumber = Annotated[int, Query(ge=1, le=10_000)]
+PageSize = Annotated[int, Query(ge=1, le=50)]
+DEFAULT_PAGE_SIZE = 12
 QUIET_PATHS = frozenset({"/healthz", "/readyz"})
 
 log = structlog.get_logger()

@@ -258,7 +258,7 @@ class CurrentUser:
 
 async def current_user(request: Request) -> CurrentUser: ...
 def require_role(role: Role) -> Callable[..., Awaitable[CurrentUser]]: ...
-# GET /me -> user_id, email, display_name, roles, csrf_token (organiser_status is added in task 5)
+# GET /me -> user_id, email, display_name, roles, csrf_token, organiser (added in task 5)
 ```
 
 POST, PATCH and DELETE requests from signed-in users must send the CSRF token in `X-CSRF-Token`. A short Redis lock allows only one token refresh per session at a time.
@@ -281,7 +281,7 @@ POST, PATCH and DELETE requests from signed-in users must send the CSRF token in
 
 **You learn:** row locking, audit trails, and changing two systems that cannot share a transaction.
 
-**Files:** `identity/organisers.py` (use cases), `identity/repository.py`, `identity/routes.py`, `migrations/versions/0003_organisers.py`
+**Files:** `identity/organisers.py` (use cases), `identity/organiser_routes.py`, `identity/keycloak_admin.py`, `identity/keycloak_http.py`, `identity/repository.py`, `shared/text.py`, `migrations/versions/0003_organisers.py`
 
 **Uses:** `IdentityProvider.grant_role`, `SessionStore.delete_all_for_user`, `AuditLog`
 

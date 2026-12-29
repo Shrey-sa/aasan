@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 4 of 11.
+**Status:** stage 1 of 12, task 5 of 11.
 
 ## Run it
 
@@ -33,6 +33,21 @@ docker compose -p aasan exec redis sh -c 'redis-cli --scan --pattern "session:*"
 ```
 
 Keycloak's own admin pages are at <http://localhost:8080>. The local user name is `admin` and the password is `local-only-password`. Accounts are lost on `make down`.
+
+## Make yourself an admin
+
+Admins approve organisers. Register first, then run this in Ubuntu with your own email address:
+
+```bash
+docker compose -p aasan exec keycloak bash -c '
+  cd /opt/keycloak/bin
+  ./kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password local-only-password
+  ./kcadm.sh add-roles -r aasan --uusername you@example.com --rolename admin'
+```
+
+Sign in again. Keycloak now asks you to set up a one-time code with an authenticator app on your phone.
+
+After a change to `infra/keycloak`, run `make down` and then `make up`, because Keycloak reads that file only when it starts empty.
 
 ## Follow one request
 
