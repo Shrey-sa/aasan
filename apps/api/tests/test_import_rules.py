@@ -45,6 +45,7 @@ def test_current_code_follows_the_rules(project_copy: Path) -> None:
             "import aasan.identity.domain",
             "Identity and catalogue do not import each other",
         ),
+        ("shared/paging.py", "import aasan.identity", "Shared tools do not import modules"),
     ],
 )
 def test_forbidden_import_is_caught(

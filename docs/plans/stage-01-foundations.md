@@ -136,12 +136,12 @@ def create_app(settings: Settings) -> FastAPI: ...
 
 **You learn:** migrations, one transaction per request, and following a request through the logs.
 
-**Files:** `shared/db.py`, `shared/errors.py`, `shared/logging.py`, `shared/clock.py`, `shared/paging.py`, `shared/audit.py`, `apps/api/migrations/versions/0001_audit_logs.py`
+**Files:** `shared/db.py`, `shared/errors.py`, `shared/logs.py`, `shared/web.py`, `shared/clock.py`, `shared/paging.py`, `shared/audit.py`, `shared/audit_repository.py`, `apps/api/migrations/versions/0001_audit_logs.py`
 
 **Provides**
 
 ```python
-async def get_db() -> AsyncIterator[AsyncSession]: ...  # commits on success, rolls back on error
+DbSession  # ask for this type in a route: saved on success, undone on error, always before the response
 
 class AppError(Exception):
     code: str

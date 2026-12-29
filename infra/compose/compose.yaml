@@ -19,19 +19,36 @@ services:
       retries: 20
     mem_limit: 512m
 
+  # Brings the database up to date, then stops. The API waits for it to succeed.
+  migrate:
+    build:
+      context: ../../apps/api
+      target: runtime
+    image: aasan-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment: &database
+      AASAN_DATABASE_URL: postgresql://aasan:${AASAN_DB_PASSWORD}@postgres:5432/aasan
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
   api:
     build:
       context: ../../apps/api
       target: runtime
     image: aasan-api:local
     environment:
+      <<: *database
       AASAN_ENVIRONMENT: local
-      AASAN_DATABASE_URL: postgresql://aasan:${AASAN_DB_PASSWORD}@postgres:5432/aasan
     ports:
       - "127.0.0.1:${AASAN_API_PORT:-8000}:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -44,6 +61,12 @@ services:
       context: ../../apps/api
       target: tools
     image: aasan-api-tools:local
+    environment:
+      # Tests create their own databases on this server and delete them afterwards.
+      AASAN_TEST_DATABASE_SERVER_URL: postgresql://aasan:${AASAN_DB_PASSWORD}@postgres:5432/postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
       - ../../apps/api:/app
 
