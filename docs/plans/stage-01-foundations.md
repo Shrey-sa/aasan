@@ -22,7 +22,7 @@ This plan follows the approved [design document](../design.md).
 - [ ] Install Ubuntu in WSL2 and set its memory limit to 10 GB
 - [ ] Install Docker Engine, Git and Make inside Ubuntu
 - [ ] Create an empty public GitHub repository named `aasan`
-- [ ] Give Claude access to that repository
+- [ ] Check that Git uses a private "noreply" email address
 
 Python, Node.js and the databases run inside containers, so they do not need installing.
 
@@ -111,7 +111,7 @@ apps/web/
 
 **You learn:** how a team keeps `main` working from the first commit.
 
-**Files:** `Makefile`, `infra/compose/compose.yaml`, `.env.example`, `.gitattributes`, `.pre-commit-config.yaml`, `.github/workflows/check.yml`, `apps/api/pyproject.toml`, `apps/api/src/aasan/main.py`, `apps/api/src/aasan/shared/config.py`, `apps/api/Dockerfile`
+**Files:** `Makefile`, `infra/compose/compose.yaml`, `.env.example`, `.gitattributes`, `.githooks/pre-commit`, `.github/workflows/check.yml`, `apps/api/pyproject.toml`, `apps/api/src/aasan/main.py`, `apps/api/src/aasan/shared/config.py`, `apps/api/Dockerfile`
 
 **Provides**
 

@@ -1,0 +1,51 @@
+name: aasan
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: aasan
+      POSTGRES_DB: aasan
+      POSTGRES_PASSWORD: ${AASAN_DB_PASSWORD:?Run "make up", which creates .env}
+    ports:
+      # Only this computer can connect. 5433 avoids a PostgreSQL already on 5432.
+      - "127.0.0.1:${AASAN_DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "aasan", "-d", "aasan"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  api:
+    build:
+      context: ../../apps/api
+      target: runtime
+    image: aasan-api:local
+    environment:
+      AASAN_ENVIRONMENT: local
+      AASAN_DATABASE_URL: postgresql://aasan:${AASAN_DB_PASSWORD}@postgres:5432/aasan
+    ports:
+      - "127.0.0.1:${AASAN_API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+
+  # Runs the checks with the same versions on every computer. Not started by "make up".
+  tools:
+    profiles: [tools]
+    build:
+      context: ../../apps/api
+      target: tools
+    image: aasan-api-tools:local
+    volumes:
+      - ../../apps/api:/app
+
+volumes:
+  postgres-data:
