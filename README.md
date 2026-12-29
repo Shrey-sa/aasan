@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 6 of 11.
+**Status:** stage 1 of 12, task 7 of 11.
 
 ## Run it
 
@@ -57,6 +57,10 @@ Every response has an `X-Request-ID` header, and every log line about that reque
 curl -i http://localhost:8000/nowhere
 docker compose -p aasan logs api | grep PASTE-THE-ID-HERE
 ```
+
+## Change the API
+
+The web app talks to the API through a TypeScript client, which is generated from the API's own description. After changing a route, run `make contracts` and commit the result. `make check` fails if you forget.
 
 ## Read more
 

@@ -1,0 +1,5 @@
+# Only infra/node/Dockerfile is built from this folder, and it needs nothing else.
+*
+!package.json
+!package-lock.json
+!packages/*/package.json

@@ -373,18 +373,21 @@ class CatalogueService:
 
 **You learn:** paging that stays stable, and testing an API against its own description.
 
-**Files:** `catalogue/service.py`, `catalogue/repository.py`, `catalogue/routes.py`, `packages/contracts/openapi.json`, `packages/contracts/src/client.ts`
+**Files:** `catalogue/listing.py`, `catalogue/listing_routes.py`, `catalogue/ports.py`, `catalogue/repository.py`, `scripts/describe_api.py`, `packages/contracts/openapi.json`, `packages/contracts/src/schema.ts`, `packages/contracts/src/client.ts`
 
 **Provides**
 
 ```python
-class EventFilters(BaseModel):
+@dataclass(frozen=True)
+class EventFilters:
     city: str | None = None
     category: Category | None = None
 
-async def list_published(self, filters: EventFilters, page: int,
-                         page_size: int) -> Page[EventSummary]: ...
-async def get_published(self, event_id: UUID) -> EventDetail: ...
+# Separate from CatalogueService, so that the public side cannot reach drafts.
+class EventListingService:
+    async def list_published(self, filters: EventFilters, *, page: int,
+                             page_size: int) -> Page[Event]: ...
+    async def get_published(self, event_id: UUID) -> Event: ...
 ```
 
 Events are sorted by start time, then ID. The TypeScript client is generated from the API description, and the automated checks fail if the two differ.

@@ -1,11 +1,13 @@
 """Stores venues and events in PostgreSQL."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
     Column,
+    ColumnElement,
     DateTime,
     ForeignKeyConstraint,
     Index,
@@ -22,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aasan.catalogue.domain import Category, Event, EventDetails, EventStatus, Venue
+from aasan.catalogue.domain import Category, Event, EventDetails, EventFilters, EventStatus, Venue
 from aasan.shared.db import metadata
 
 # organiser_id has no foreign key. Organisers belong to the identity module, and keeping
@@ -64,6 +66,9 @@ events = Table(
     # Matches the organiser's own list, newest first.
     Index("ix_events_organiser_id_created_at_id", "organiser_id", "created_at", "id"),
 )
+
+
+_IS_PUBLISHED = events.c.status == EventStatus.PUBLISHED
 
 
 class PostgresVenueRepository:
@@ -149,6 +154,38 @@ class PostgresEventRepository:
     async def _find(self, query: Select[Any]) -> Event | None:
         row = (await self._session.execute(query)).mappings().one_or_none()
         return None if row is None else _event(row)
+
+
+class PostgresPublishedEvents:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get_published(self, event_id: UUID) -> Event | None:
+        rows = await self._session.execute(
+            _with_venue().where(events.c.id == event_id, _IS_PUBLISHED)
+        )
+        row = rows.mappings().one_or_none()
+        return None if row is None else _event(row)
+
+    async def page_published(
+        self, filters: EventFilters, *, starting_after: datetime, page: int, page_size: int
+    ) -> tuple[list[Event], int]:
+        wanted: list[ColumnElement[bool]] = [_IS_PUBLISHED, events.c.starts_at > starting_after]
+        if filters.city is not None:
+            wanted.append(func.lower(venues.c.city) == func.lower(filters.city))
+        if filters.category is not None:
+            wanted.append(events.c.category == filters.category)
+
+        matching = _with_venue().where(*wanted)
+        total = await self._session.scalar(select(func.count()).select_from(matching.subquery()))
+        rows = await self._session.execute(
+            # The ID settles the order of events that start together. Without it, the
+            # database may order them differently for each page.
+            matching.order_by(events.c.starts_at, events.c.id)
+            .limit(page_size)
+            .offset((page - 1) * page_size)
+        )
+        return [_event(row) for row in rows.mappings()], total or 0
 
 
 def _columns(details: EventDetails) -> dict[str, Any]:

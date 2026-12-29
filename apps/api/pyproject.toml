@@ -25,6 +25,7 @@ dev = [
     "pytest>=9.2,<10",
     "pytest-asyncio>=1.5,<2",
     "ruff>=0.17,<0.18",
+    "schemathesis>=4.36,<5",
 ]
 
 [build-system]
@@ -52,7 +53,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "S", "SIM", "RUF", "ASY
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "migrations"]
+files = ["src", "tests", "migrations", "scripts"]
 plugins = ["pydantic.mypy"]
 
 # Module boundaries. These rules keep business code independent of frameworks,
@@ -74,6 +75,7 @@ source_modules = [
     "aasan.identity.organisers",
     "aasan.identity.service",
     "aasan.catalogue.domain",
+    "aasan.catalogue.listing",
     "aasan.catalogue.service",
 ]
 forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "asyncpg", "redis", "httpx", "httpx2", "joserfc"]

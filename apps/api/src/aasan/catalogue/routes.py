@@ -19,9 +19,10 @@ from aasan.catalogue.domain import (
 )
 from aasan.catalogue.service import CatalogueService
 from aasan.shared.db import DbSession
+from aasan.shared.local_time import LocalDateTime
 from aasan.shared.paging import Page
 from aasan.shared.text import PlainLine
-from aasan.shared.web import DEFAULT_PAGE_SIZE, PageNumber, PageSize
+from aasan.shared.web import DEFAULT_PAGE_SIZE, PageNumber, PageSize, errors
 
 
 class NewVenue(BaseModel):
@@ -51,9 +52,9 @@ class OwnEvent(BaseModel):
     status: EventStatus
     venue: VenueDetails
     starts_at: datetime
-    starts_at_local: datetime
+    starts_at_local: LocalDateTime
     sales_open_at: datetime
-    sales_open_at_local: datetime
+    sales_open_at_local: LocalDateTime
     created_at: datetime
 
     @classmethod
@@ -78,10 +79,13 @@ def create_catalogue_router(
     catalogue_for: Callable[[AsyncSession], CatalogueService],
     current_user_id: Callable[..., Awaitable[UUID]],
 ) -> APIRouter:
-    router = APIRouter(prefix="/organiser", tags=["events"])
+    # Every route here needs an approved organiser. 503 means that sign-in cannot be checked.
+    router = APIRouter(
+        prefix="/organiser", tags=["organiser events"], responses=errors(401, 403, 503)
+    )
     UserId = Annotated[UUID, Depends(current_user_id)]  # noqa: N806
 
-    @router.post("/venues", status_code=201)
+    @router.post("/venues", status_code=201, responses=errors(400, 422))
     async def add_venue(db: DbSession, user_id: UserId, venue: NewVenue) -> VenueDetails:
         added = await catalogue_for(db).add_venue(
             user_id, name=venue.name, city=venue.city, timezone=venue.timezone
@@ -92,11 +96,11 @@ def create_catalogue_router(
     async def list_venues(db: DbSession, user_id: UserId) -> list[VenueDetails]:
         return [VenueDetails.of(venue) for venue in await catalogue_for(db).list_venues(user_id)]
 
-    @router.post("/events", status_code=201)
+    @router.post("/events", status_code=201, responses=errors(400, 422))
     async def create_event(db: DbSession, user_id: UserId, draft: EventDraft) -> OwnEvent:
         return OwnEvent.of(await catalogue_for(db).create_event(user_id, draft))
 
-    @router.get("/events")
+    @router.get("/events", responses=errors(422))
     async def list_events(
         db: DbSession,
         user_id: UserId,
@@ -112,22 +116,22 @@ def create_catalogue_router(
             total=found.total,
         )
 
-    @router.get("/events/{event_id}")
+    @router.get("/events/{event_id}", responses=errors(404, 422))
     async def get_event(db: DbSession, user_id: UserId, event_id: UUID) -> OwnEvent:
         return OwnEvent.of(await catalogue_for(db).get_own_event(user_id, event_id))
 
-    @router.patch("/events/{event_id}")
+    @router.patch("/events/{event_id}", responses=errors(400, 404, 409, 422))
     async def update_event(
         db: DbSession, user_id: UserId, event_id: UUID, changes: EventChanges
     ) -> OwnEvent:
         """Change a draft, or the title and description of a published event."""
         return OwnEvent.of(await catalogue_for(db).update_event(user_id, event_id, changes))
 
-    @router.post("/events/{event_id}/publish")
+    @router.post("/events/{event_id}/publish", responses=errors(404, 409, 422))
     async def publish_event(db: DbSession, user_id: UserId, event_id: UUID) -> OwnEvent:
         return OwnEvent.of(await catalogue_for(db).publish_event(user_id, event_id))
 
-    @router.post("/events/{event_id}/cancel")
+    @router.post("/events/{event_id}/cancel", responses=errors(404, 409, 422))
     async def cancel_event(db: DbSession, user_id: UserId, event_id: UUID) -> OwnEvent:
         """Cancel an event. This cannot be undone."""
         return OwnEvent.of(await catalogue_for(db).cancel_event(user_id, event_id))

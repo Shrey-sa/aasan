@@ -1,3 +1,6 @@
 # Linux line endings everywhere, so scripts run inside containers.
 * text=auto eol=lf
 *.png binary
+# Written by "make contracts". GitHub folds these in a pull request.
+packages/contracts/openapi.json linguist-generated
+packages/contracts/src/schema.ts linguist-generated

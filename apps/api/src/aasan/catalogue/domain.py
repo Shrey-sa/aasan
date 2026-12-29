@@ -7,9 +7,10 @@ from functools import cache
 from uuid import UUID
 from zoneinfo import ZoneInfo, available_timezones
 
-from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from aasan.shared.errors import AppError
+from aasan.shared.local_time import LocalDateTime
 from aasan.shared.text import PlainLine, PlainText
 
 
@@ -67,8 +68,8 @@ class EventDraft(BaseModel):
     title: PlainLine = Field(min_length=3, max_length=120)
     description: PlainText = Field(max_length=5000)
     category: Category
-    starts_at_local: NaiveDatetime
-    sales_open_at_local: NaiveDatetime
+    starts_at_local: LocalDateTime
+    sales_open_at_local: LocalDateTime
 
 
 class EventChanges(BaseModel):
@@ -80,8 +81,8 @@ class EventChanges(BaseModel):
     title: PlainLine | None = Field(default=None, min_length=3, max_length=120)
     description: PlainText | None = Field(default=None, max_length=5000)
     category: Category | None = None
-    starts_at_local: NaiveDatetime | None = None
-    sales_open_at_local: NaiveDatetime | None = None
+    starts_at_local: LocalDateTime | None = None
+    sales_open_at_local: LocalDateTime | None = None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -104,6 +105,14 @@ class EventDetails:
     category: Category
     starts_at: datetime
     sales_open_at: datetime
+
+
+@dataclass(frozen=True)
+class EventFilters:
+    """What a customer is looking for. Nothing chosen means everything."""
+
+    city: str | None = None
+    category: Category | None = None
 
 
 # Once people can see an event, only these may change.
