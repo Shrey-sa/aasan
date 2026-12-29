@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks a commit that contains a password, token or key.
+# Works from Windows (through WSL2) and from Linux.
+image=ghcr.io/gitleaks/gitleaks:v8.30.1
+
+if command -v docker >/dev/null 2>&1; then
+    run=docker
+elif command -v wsl.exe >/dev/null 2>&1; then
+    run="wsl.exe -e docker"
+else
+    echo "Commit stopped: Docker is needed to check for secrets." >&2
+    exit 1
+fi
+
+if ! $run info >/dev/null 2>&1 </dev/null; then
+    echo "Commit stopped: Docker is not running, so secrets cannot be checked." >&2
+    exit 1
+fi
+
+if ! git diff --cached --no-color --no-ext-diff --unified=0 \
+    | $run run --rm --interactive "$image" stdin --no-banner --redact --verbose; then
+    echo "Commit stopped: the secret check failed. Remove the secret shown above." >&2
+    exit 1
+fi

@@ -1,0 +1,67 @@
+[project]
+name = "aasan-api"
+version = "0.1.0"
+description = "Aasan API: ticket booking for high-demand events"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.170,<0.171",
+    "pydantic-settings>=2.16,<3",
+    "uvicorn>=0.58,<0.59",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18,<3",
+    "import-linter>=2.18,<3",
+    "mypy>=2.5,<3",
+    "pytest>=9.2,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "aasan"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "S", "SIM", "RUF", "ASYNC", "PT", "RET"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "S607"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+plugins = ["pydantic.mypy"]
+
+# Module boundaries. These rules keep business code independent of frameworks,
+# so that later stages can swap storage or messaging without rewriting it.
+[tool.importlinter]
+root_packages = ["aasan"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Identity and catalogue do not import each other"
+type = "independence"
+modules = ["aasan.identity", "aasan.catalogue"]
+
+[[tool.importlinter.contracts]]
+name = "Business rules do not import frameworks"
+type = "forbidden"
+source_modules = [
+    "aasan.identity.domain",
+    "aasan.identity.service",
+    "aasan.catalogue.domain",
+    "aasan.catalogue.service",
+]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "asyncpg", "redis", "httpx", "httpx2"]

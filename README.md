@@ -2,9 +2,26 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** design approved; stage 1 not started.
+**Status:** stage 1 of 12, task 1 of 11.
+
+## Run it
+
+You need Docker, Git and Make. On Windows, run these commands in Ubuntu (WSL2).
+
+```bash
+make setup   # once: creates .env and turns on the secret check
+make up      # start everything
+make check   # formatting, types, module boundaries and tests
+make down    # stop; data is kept
+```
+
+The API description is at <http://localhost:8000/docs>. Run `make help` to see every command.
+
+On Windows, keep an Ubuntu window open while you use Aasan. Windows stops WSL2, and the containers with it, soon after the last window closes.
+
+The first run downloads images, so it takes longer than later runs.
+
+## Read more
 
 - [Design document](docs/design.md)
 - [Stage 1 plan: Foundations](docs/plans/stage-01-foundations.md)
-
-Code is added stage by stage, following the plans in `docs/plans`.
