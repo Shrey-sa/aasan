@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 2 of 11.
+**Status:** stage 1 of 12, task 3 of 11.
 
 ## Run it
 
@@ -20,6 +20,18 @@ The API description is at <http://localhost:8000/docs>. Run `make help` to see e
 On Windows, keep an Ubuntu window open while you use Aasan. Windows stops WSL2, and the containers with it, soon after the last window closes.
 
 The first run downloads images, so it takes longer than later runs.
+
+## Sign in
+
+1. Open <http://localhost:8000/api/v1/auth/login?return_to=/docs> and choose **Register**. Use a made-up email address and a password of at least 12 characters.
+2. You come back to the API description, signed in. In the browser's developer tools, under **Application > Cookies**, look for `aasan_session`.
+3. See the session itself, which never leaves the server:
+
+```bash
+docker compose -p aasan exec redis sh -c 'redis-cli --scan --pattern "session:*"'
+```
+
+Keycloak's own admin pages are at <http://localhost:8080>. The local user name is `admin` and the password is `local-only-password`. Accounts are lost on `make down`.
 
 ## Follow one request
 
