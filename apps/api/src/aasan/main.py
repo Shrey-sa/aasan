@@ -8,7 +8,13 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aasan.catalogue.repository import PostgresEventRepository, PostgresVenueRepository
+from aasan.catalogue.listing import EventListingService
+from aasan.catalogue.listing_routes import create_listing_router
+from aasan.catalogue.repository import (
+    PostgresEventRepository,
+    PostgresPublishedEvents,
+    PostgresVenueRepository,
+)
 from aasan.catalogue.routes import create_catalogue_router
 from aasan.catalogue.service import CatalogueService
 from aasan.identity.dependencies import Access
@@ -27,7 +33,7 @@ from aasan.shared.config import Settings, load_settings
 from aasan.shared.db import Database
 from aasan.shared.errors import AppError
 from aasan.shared.logs import configure_logging
-from aasan.shared.web import install_web
+from aasan.shared.web import errors, install_web
 
 API_PREFIX = "/api/v1"
 
@@ -86,6 +92,9 @@ def create_app(
             clock=clock,
         )
 
+    def listing_service(db: AsyncSession) -> EventListingService:
+        return EventListingService(events=PostgresPublishedEvents(db), clock=clock)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
@@ -111,6 +120,7 @@ def create_app(
         create_organiser_router(organisers_for=organiser_service, access=access), prefix=API_PREFIX
     )
 
+    app.include_router(create_listing_router(listing_for=listing_service), prefix=API_PREFIX)
     app.include_router(
         create_catalogue_router(
             catalogue_for=catalogue_service, current_user_id=access.current_user_id
@@ -123,7 +133,7 @@ def create_app(
         """Say that the process is running. Does not check the database."""
         return {"status": "ok"}
 
-    @app.get("/readyz", tags=["operations"])
+    @app.get("/readyz", tags=["operations"], responses=errors(503))
     async def readyz() -> dict[str, str]:
         """Say whether the app can serve requests, which needs the database."""
         if not await database.is_ready():

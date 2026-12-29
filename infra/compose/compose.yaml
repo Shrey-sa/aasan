@@ -132,6 +132,7 @@ services:
       AASAN_TEST_DATABASE_SERVER_URL: postgresql://aasan:${AASAN_DB_PASSWORD}@postgres:5432/postgres
       # Database 15, so that tests never touch the sessions in database 0.
       AASAN_TEST_REDIS_URL: redis://:${AASAN_REDIS_PASSWORD:-local-only-password}@redis:6379/15
+      AASAN_CONTRACT_FILE: /contracts/openapi.json
     depends_on:
       postgres:
         condition: service_healthy
@@ -139,6 +140,17 @@ services:
         condition: service_healthy
     volumes:
       - ../../apps/api:/app
+      - ../../packages/contracts:/contracts
+
+  # The same for TypeScript.
+  web-tools:
+    profiles: [tools]
+    build:
+      context: ../..
+      dockerfile: infra/node/Dockerfile
+    image: aasan-web-tools:local
+    volumes:
+      - ../../packages/contracts:/repo/packages/contracts
 
 volumes:
   postgres-data:

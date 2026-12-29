@@ -16,7 +16,7 @@ from aasan.identity.routes import MyOrganiser
 from aasan.shared.db import DbSession
 from aasan.shared.paging import Page
 from aasan.shared.text import PlainLine
-from aasan.shared.web import DEFAULT_PAGE_SIZE, PageNumber, PageSize
+from aasan.shared.web import DEFAULT_PAGE_SIZE, PageNumber, PageSize, errors
 
 
 class Application(BaseModel):
@@ -57,16 +57,17 @@ class OrganiserForReview(BaseModel):
 def create_organiser_router(
     *, organisers_for: Callable[[AsyncSession], OrganiserService], access: Access
 ) -> APIRouter:
-    router = APIRouter(tags=["organisers"])
+    # Every route here needs a signed-in person, and asks Keycloak about them now and then.
+    router = APIRouter(tags=["organisers"], responses=errors(401, 403, 503))
     SignedIn = Annotated[CurrentUser, Depends(access.current_user)]  # noqa: N806
     Admin = Annotated[CurrentUser, Depends(access.require_role(Role.ADMIN))]  # noqa: N806
 
-    @router.post("/organisers", status_code=201)
+    @router.post("/organisers", status_code=201, responses=errors(400, 409, 422))
     async def apply(db: DbSession, user: SignedIn, application: Application) -> MyOrganiser:
         """Apply to be an organiser, or apply again after a rejection."""
         return MyOrganiser.of(await organisers_for(db).apply(user.user_id, application.name))
 
-    @router.get("/admin/organisers")
+    @router.get("/admin/organisers", responses=errors(422))
     async def review_list(
         db: DbSession,
         _: Admin,
@@ -83,12 +84,12 @@ def create_organiser_router(
             total=found.total,
         )
 
-    @router.post("/admin/organisers/{organiser_id}/approve")
+    @router.post("/admin/organisers/{organiser_id}/approve", responses=errors(404, 409, 422, 502))
     async def approve(db: DbSession, admin: Admin, organiser_id: UUID) -> OrganiserForReview:
         """Approve an application. The person is signed out and signs in again with a code."""
         return OrganiserForReview.of(await organisers_for(db).approve(admin.user_id, organiser_id))
 
-    @router.post("/admin/organisers/{organiser_id}/reject")
+    @router.post("/admin/organisers/{organiser_id}/reject", responses=errors(400, 404, 409, 422))
     async def reject(
         db: DbSession, admin: Admin, organiser_id: UUID, rejection: Rejection
     ) -> OrganiserForReview:

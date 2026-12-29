@@ -21,6 +21,7 @@ from aasan.identity.domain import (
 from aasan.identity.organisers import OrganiserService
 from aasan.identity.service import SessionService, SignInService
 from aasan.shared.db import DbSession
+from aasan.shared.web import errors
 
 # Ties a sign-in attempt to the browser that started it.
 BROWSER_COOKIE = "aasan_login"
@@ -67,7 +68,9 @@ def create_identity_router(
 ) -> APIRouter:
     router = APIRouter(tags=["sign-in"])
 
-    @router.get("/auth/login", status_code=303)
+    @router.get(
+        "/auth/login", status_code=303, response_class=RedirectResponse, responses=errors(422)
+    )
     async def login(
         db: DbSession, return_to: str = "/", browser_key: BrowserKey = None
     ) -> RedirectResponse:
@@ -81,7 +84,12 @@ def create_identity_router(
         )
         return response
 
-    @router.get("/auth/callback", status_code=303)
+    @router.get(
+        "/auth/callback",
+        status_code=303,
+        response_class=RedirectResponse,
+        responses=errors(400, 422, 503),
+    )
     async def callback(
         db: DbSession,
         state: str | None = None,
@@ -98,19 +106,19 @@ def create_identity_router(
         _set_cookie(response, SESSION_COOKIE, signed_in.session_token, lifetime, path="/")
         return response
 
-    @router.post("/auth/logout", status_code=204)
+    @router.post("/auth/logout", status_code=204, responses=errors(401, 403))
     async def logout(opened: Annotated[OpenSession, Depends(access.open_session)]) -> Response:
         """Sign out of this browser."""
         await sessions.sign_out(opened.token, opened.session)
         return _signed_out()
 
-    @router.post("/auth/logout-all", status_code=204)
+    @router.post("/auth/logout-all", status_code=204, responses=errors(401, 403))
     async def logout_all(opened: Annotated[OpenSession, Depends(access.open_session)]) -> Response:
         """Sign out of every browser, for example after losing a phone."""
         await sessions.sign_out_everywhere(opened.session.user_id)
         return _signed_out()
 
-    @router.get("/me")
+    @router.get("/me", responses=errors(401, 503))
     async def me(
         db: DbSession,
         response: Response,

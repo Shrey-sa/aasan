@@ -1,9 +1,10 @@
 """What venues and events need from the outside world."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from aasan.catalogue.domain import Event, EventDetails, EventStatus, Venue
+from aasan.catalogue.domain import Event, EventDetails, EventFilters, EventStatus, Venue
 
 
 class OrganiserDirectory(Protocol):
@@ -43,4 +44,16 @@ class EventRepository(Protocol):
         self, organiser_id: UUID, *, page: int, page_size: int
     ) -> tuple[list[Event], int]:
         """Return one page, newest first, and the total number."""
+        ...
+
+
+class PublishedEvents(Protocol):
+    """What anybody may read. Kept apart, so that the public side cannot reach drafts."""
+
+    async def get_published(self, event_id: UUID) -> Event | None: ...
+
+    async def page_published(
+        self, filters: EventFilters, *, starting_after: datetime, page: int, page_size: int
+    ) -> tuple[list[Event], int]:
+        """Return one page, soonest first, and the total number."""
         ...

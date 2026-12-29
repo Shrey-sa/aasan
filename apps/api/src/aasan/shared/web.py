@@ -3,12 +3,13 @@
 import re
 from http import HTTPStatus
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import uuid4
 
 import structlog
 from fastapi import FastAPI, Query
 from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -28,15 +29,33 @@ QUIET_PATHS = frozenset({"/healthz", "/readyz"})
 log = structlog.get_logger()
 
 
-def error_response(error: AppError, request_id: str) -> JSONResponse:
-    body: dict[str, object] = {
-        "code": error.code,
-        "message": error.message,
-        "request_id": request_id,
+class ErrorDetails(BaseModel):
+    code: str
+    message: str
+    request_id: str
+    fields: dict[str, str] | None = None
+
+
+class ErrorResponse(BaseModel):
+    """The one shape that every error has."""
+
+    error: ErrorDetails
+
+
+def errors(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """Describe the errors that a route can answer with, for the API description."""
+    return {
+        status: {"model": ErrorResponse, "description": HTTPStatus(status).phrase}
+        for status in statuses
     }
-    if error.fields:
-        body["fields"] = error.fields
-    return JSONResponse({"error": body}, status_code=error.status)
+
+
+def error_response(error: AppError, request_id: str) -> JSONResponse:
+    details = ErrorDetails(
+        code=error.code, message=error.message, request_id=request_id, fields=error.fields or None
+    )
+    body = ErrorResponse(error=details).model_dump(exclude_none=True)
+    return JSONResponse(body, status_code=error.status)
 
 
 class RequestTracingMiddleware:
