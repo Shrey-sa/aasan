@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 3 of 11.
+**Status:** stage 1 of 12, task 4 of 11.
 
 ## Run it
 
@@ -25,7 +25,8 @@ The first run downloads images, so it takes longer than later runs.
 
 1. Open <http://localhost:8000/api/v1/auth/login?return_to=/docs> and choose **Register**. Use a made-up email address and a password of at least 12 characters.
 2. You come back to the API description, signed in. In the browser's developer tools, under **Application > Cookies**, look for `aasan_session`.
-3. See the session itself, which never leaves the server:
+3. Open <http://localhost:8000/api/v1/me> to see who is signed in.
+4. See the session itself, which never leaves the server:
 
 ```bash
 docker compose -p aasan exec redis sh -c 'redis-cli --scan --pattern "session:*"'

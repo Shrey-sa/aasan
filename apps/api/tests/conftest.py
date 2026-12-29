@@ -3,6 +3,7 @@
 import asyncio
 import os
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -97,21 +98,47 @@ async def redis() -> AsyncIterator[Redis]:
     await redis.aclose()
 
 
-@pytest.fixture
-def keycloak() -> FakeKeycloak:
-    return FakeKeycloak(make_settings())
+class FakeClock:
+    """A clock that moves only when a test moves it."""
+
+    def __init__(self) -> None:
+        self._now = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
+
+    def now(self) -> datetime:
+        return self._now
+
+    def advance(self, **amount: float) -> None:
+        self._now += timedelta(**amount)
 
 
 @pytest.fixture
-async def app(database_url: str, redis: Redis, keycloak: FakeKeycloak) -> AsyncIterator[FastAPI]:
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def keycloak(clock: FakeClock) -> FakeKeycloak:
+    return FakeKeycloak(make_settings(), clock)
+
+
+@pytest.fixture
+async def app(
+    database_url: str, redis: Redis, keycloak: FakeKeycloak, clock: FakeClock
+) -> AsyncIterator[FastAPI]:
     settings = make_settings(database_url=database_url, redis_url=os.environ[REDIS_URL_VARIABLE])
-    app = create_app(settings, keycloak_transport=keycloak.transport)
+    app = create_app(settings, keycloak_transport=keycloak.transport, clock=clock)
     async with app.router.lifespan_context(app):
         yield app
 
 
+def new_browser(app: FastAPI) -> httpx2.AsyncClient:
+    """A separate browser, with its own cookies."""
+    return httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://aasan.test"
+    )
+
+
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[httpx2.AsyncClient]:
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="https://aasan.test") as client:
+    async with new_browser(app) as client:
         yield client

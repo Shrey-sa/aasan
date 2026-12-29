@@ -1,10 +1,10 @@
 """A stand-in for Keycloak that signs real tokens, and can be told to misbehave."""
 
+import asyncio
 import base64
 import hashlib
 import hmac
 import json
-import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -13,11 +13,12 @@ import httpx2
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 
+from aasan.shared.clock import Clock
 from aasan.shared.config import Settings
 
 
 class FakeKeycloak:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, clock: Clock) -> None:
         self.transport = httpx2.MockTransport(self._answer)
         self.key = RSAKey.generate_key(2048, {"kid": "key-1"})
         self.published_keys = [self.key]
@@ -26,7 +27,12 @@ class FakeKeycloak:
         self.failure: int | Exception | None = None
         self.token_requests: list[dict[str, str]] = []
         self.key_requests = 0
+        self.renewal_seconds = 0.0
+        self.refuse_renewals: str | None = None  # An OAuth error code, such as "invalid_grant".
+        self.ended_sessions: list[str] = []
         self._settings = settings
+        self._clock = clock
+        self._refresh_tokens: dict[str, dict[str, Any]] = {}
         self._codes: dict[str, dict[str, Any]] = {}
 
     def sign_in(
@@ -56,7 +62,7 @@ class FakeKeycloak:
         }
         return code
 
-    def _answer(self, request: httpx2.Request) -> httpx2.Response:
+    async def _answer(self, request: httpx2.Request) -> httpx2.Response:
         if isinstance(self.failure, Exception):
             raise self.failure
         if self.failure is not None:
@@ -67,36 +73,64 @@ class FakeKeycloak:
             return httpx2.Response(
                 200, json={"keys": [key.as_dict(private=False) for key in self.published_keys]}
             )
-        assert str(request.url) == f"{base}/token"
         form = {key: values[0] for key, values in parse_qs(request.content.decode()).items()}
+        if not self._knows_client(request):
+            return httpx2.Response(401, json={"error": "invalid_client"})
+        if str(request.url) == f"{base}/logout":
+            self.ended_sessions.append(form["refresh_token"])
+            self._refresh_tokens.pop(form["refresh_token"], None)
+            return httpx2.Response(204)
+        assert str(request.url) == f"{base}/token"
         self.token_requests.append(form)
-        return self._exchange(request, form)
+        if form["grant_type"] == "refresh_token":
+            return await self._renew(form)
+        return self._exchange(form)
 
-    def _exchange(self, request: httpx2.Request, form: dict[str, str]) -> httpx2.Response:
+    def _knows_client(self, request: httpx2.Request) -> bool:
         credentials = f"{self._settings.oidc_client_id}:test-client-secret"
         expected = "Basic " + base64.b64encode(credentials.encode()).decode()
+        return request.headers.get("Authorization") == expected
+
+    @property
+    def renewals(self) -> int:
+        return sum(form["grant_type"] == "refresh_token" for form in self.token_requests)
+
+    async def _renew(self, form: dict[str, str]) -> httpx2.Response:
+        """Like the real one, accept each refresh token only once."""
+        claims = self._refresh_tokens.pop(form["refresh_token"], None)
+        await asyncio.sleep(self.renewal_seconds)
+        if self.refuse_renewals is not None:
+            return httpx2.Response(400, json={"error": self.refuse_renewals})
+        if claims is None:
+            return httpx2.Response(400, json={"error": "invalid_grant"})
+        return self._issue({name: value for name, value in claims.items() if name != "nonce"})
+
+    def _exchange(self, form: dict[str, str]) -> httpx2.Response:
         issued = self._codes.pop(form["code"], None)
-        verifier_hash = hashlib.sha256(form["code_verifier"].encode()).digest()
-        challenge = _encode(verifier_hash)
+        challenge = _encode(hashlib.sha256(form["code_verifier"].encode()).digest())
         if (
-            request.headers.get("Authorization") != expected
-            or issued is None
+            issued is None
             or issued["challenge"] != challenge
             or issued["redirect_uri"] != form["redirect_uri"]
         ):
             return httpx2.Response(400, json={"error": "invalid_grant"})
+        return self._issue(issued["claims"])
+
+    def _issue(self, claims: dict[str, Any]) -> httpx2.Response:
+        refresh_token = f"refresh-{uuid4().hex}"
+        self._refresh_tokens[refresh_token] = claims
         return httpx2.Response(
             200,
             json={
                 "access_token": "opaque",
                 "expires_in": 300,
-                "refresh_token": "refresh-1",
-                "id_token": self._sign(issued["claims"]),
+                "refresh_token": refresh_token,
+                "id_token": self._sign(claims),
             },
         )
 
     def _sign(self, claims: dict[str, Any]) -> str:
-        now = int(time.time())
+        now = int(self._clock.now().timestamp())
         claims = {"iat": now, "exp": now + 300} | claims | self.claim_changes
         claims = {name: value for name, value in claims.items() if value is not None}
         genuine = jwt.encode({"alg": "RS256", "kid": self.key.kid}, claims, self.key)

@@ -8,12 +8,13 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aasan.identity.dependencies import Access
 from aasan.identity.oidc import KeycloakIdentityProvider
 from aasan.identity.repository import PostgresUserRepository
-from aasan.identity.routes import create_auth_router
-from aasan.identity.service import SignInService
+from aasan.identity.routes import create_identity_router
+from aasan.identity.service import SessionService, SignInService
 from aasan.identity.sessions import RedisSessionStore, RedisSignInAttemptStore
-from aasan.shared.clock import SystemClock
+from aasan.shared.clock import Clock, SystemClock
 from aasan.shared.config import Settings, load_settings
 from aasan.shared.db import Database
 from aasan.shared.errors import AppError
@@ -24,10 +25,13 @@ API_PREFIX = "/api/v1"
 
 
 def create_app(
-    settings: Settings, *, keycloak_transport: httpx2.AsyncBaseTransport | None = None
+    settings: Settings,
+    *,
+    keycloak_transport: httpx2.AsyncBaseTransport | None = None,
+    clock: Clock | None = None,
 ) -> FastAPI:
-    """Connect everything. Tests pass a transport that stands in for Keycloak."""
-    clock = SystemClock()
+    """Connect everything. Tests pass stand-ins for Keycloak and the clock."""
+    clock = clock or SystemClock()
     database = Database(str(settings.database_url))
     redis = Redis.from_url(str(settings.redis_url), socket_timeout=2, socket_connect_timeout=2)
     keycloak_client = httpx2.AsyncClient(transport=keycloak_transport, timeout=5)
@@ -41,11 +45,15 @@ def create_app(
         redirect_uri=f"{settings.public_url}{API_PREFIX}/auth/callback",
     )
 
+    session_store = RedisSessionStore(redis)
+    sessions = SessionService(provider=keycloak, sessions=session_store, clock=clock)
+    access = Access(sessions)
+
     def sign_in_service(db: AsyncSession) -> SignInService:
         return SignInService(
             provider=keycloak,
             attempts=RedisSignInAttemptStore(redis),
-            sessions=RedisSessionStore(redis),
+            sessions=session_store,
             users=PostgresUserRepository(db),
             clock=clock,
         )
@@ -59,8 +67,13 @@ def create_app(
 
     app = FastAPI(title="Aasan API", version="0.1.0", lifespan=lifespan)
     app.state.database = database
+    app.state.redis = redis
+    app.state.access = access
     install_web(app)
-    app.include_router(create_auth_router(sign_in_service), prefix=API_PREFIX)
+    app.include_router(
+        create_identity_router(sign_in_for=sign_in_service, sessions=sessions, access=access),
+        prefix=API_PREFIX,
+    )
 
     @app.get("/healthz", tags=["operations"])
     async def healthz() -> dict[str, str]:

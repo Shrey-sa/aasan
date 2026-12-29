@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from aasan.main import create_app
 from aasan.shared.db import Database
-from tests.conftest import make_settings
+from tests.conftest import make_settings, new_browser
 from tests.fake_keycloak import FakeKeycloak
 
 LOGIN = "/api/v1/auth/login"
@@ -55,6 +55,7 @@ async def test_login_redirect_has_state_nonce_and_pkce(client: httpx2.AsyncClien
     assert asked["redirect_uri"] == ["https://aasan.test/api/v1/auth/callback"]
     assert asked["scope"] == ["openid profile email"]
     assert asked["code_challenge_method"] == ["S256"]
+    assert asked["prompt"] == ["login"]  # Keycloak never skips the password or one-time code.
     assert len(asked["code_challenge"][0]) == 43
     assert len(asked["state"][0]) >= 43
     assert len(asked["nonce"][0]) >= 43
@@ -138,8 +139,7 @@ async def test_callback_rejects_another_browser(
 ) -> None:
     """An attacker must not be able to sign a victim in to the attacker's account."""
     address, state = await start(client)
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="https://aasan.test") as victim:
+    async with new_browser(app) as victim:
         await start(victim)
         response = await finish(victim, state, keycloak.sign_in(address))
 
@@ -203,7 +203,7 @@ async def test_redis_never_holds_raw_cookie_value(
     await finish(client, state, keycloak.sign_in(address))
 
     token = client.cookies["aasan_session"]
-    [key] = [key async for key in redis.scan_iter()]
+    [key] = [key async for key in redis.scan_iter("session:*")]
     assert key.decode() == "session:" + hashlib.sha256(token.encode()).hexdigest()
     saved = await redis.get(key)
     assert saved is not None
@@ -296,8 +296,7 @@ async def test_keycloak_outage_is_reported_as_temporary(
 
 
 async def test_redis_outage_is_reported_as_temporary() -> None:
-    transport = httpx2.ASGITransport(app=create_app(make_settings()))
-    async with httpx2.AsyncClient(transport=transport, base_url="https://aasan.test") as client:
+    async with new_browser(create_app(make_settings())) as client:
         response = await client.get(LOGIN)
 
     assert response.status_code == 503

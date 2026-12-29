@@ -4,13 +4,17 @@ import hashlib
 import secrets
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
 from aasan.shared.errors import AppError
 
 LONGEST_RETURN_PATH = 2048
+# A session ends after this long without use...
+SESSION_IDLE_LIFETIME = timedelta(minutes=30)
+# ...and after this long however much it is used.
+SESSION_LIFETIME = timedelta(hours=8)
 
 
 class Role(StrEnum):
@@ -47,6 +51,22 @@ class SignInAttempt:
     code_verifier: str = field(repr=False)
     return_to: str
     browser_key_hash: str
+
+
+class SignInEnded(Exception):  # noqa: N818 - an answer from Keycloak, not a fault
+    """Keycloak will not renew this sign-in: it expired, or the account was disabled."""
+
+
+def not_signed_in() -> AppError:
+    return AppError("not_signed_in", 401, "Please sign in.")
+
+
+def csrf_failed() -> AppError:
+    return AppError("csrf_failed", 403, "This request could not be verified. Reload the page.")
+
+
+def forbidden() -> AppError:
+    return AppError("forbidden", 403, "You do not have access to this.")
 
 
 def login_failed() -> AppError:
