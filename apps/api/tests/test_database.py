@@ -6,10 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from aasan.main import create_app
-from aasan.shared.config import Settings
 from aasan.shared.db import Database, DbSession
 from aasan.shared.errors import AppError
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, make_settings
 
 
 @pytest.fixture
@@ -83,9 +82,7 @@ async def test_readyz_when_database_is_up(client: httpx2.AsyncClient) -> None:
 
 
 def test_readyz_reports_database_down() -> None:
-    settings = Settings.model_validate({"database_url": "postgresql://user:pw@127.0.0.1:1/x"})
-
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(make_settings())) as client:
         ready, alive = client.get("/readyz"), client.get("/healthz")
 
     assert ready.status_code == 503

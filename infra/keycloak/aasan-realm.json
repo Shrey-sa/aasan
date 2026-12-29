@@ -1,0 +1,134 @@
+{
+  "realm": "aasan",
+  "enabled": true,
+  "displayName": "Aasan",
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "passwordPolicy": "length(12) and notUsername(undefined) and notEmail(undefined)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "defaultRole": { "name": "default-roles-aasan" },
+  "roles": {
+    "realm": [
+      { "name": "customer", "description": "Everyone who signs up" },
+      { "name": "mfa-required", "description": "Must use a one-time code to sign in" },
+      {
+        "name": "organiser",
+        "description": "Approved to publish events",
+        "composite": true,
+        "composites": { "realm": ["mfa-required"] }
+      },
+      {
+        "name": "admin",
+        "description": "Approves organisers",
+        "composite": true,
+        "composites": { "realm": ["mfa-required"] }
+      },
+      {
+        "name": "default-roles-aasan",
+        "description": "Given to every new user",
+        "composite": true,
+        "composites": { "realm": ["customer"] }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "aasan-api",
+      "name": "Aasan",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${AASAN_OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["${AASAN_PUBLIC_URL}/api/v1/auth/callback"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "roles in ID token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "browserFlow": "aasan sign-in",
+  "authenticationFlows": [
+    {
+      "alias": "aasan sign-in",
+      "description": "Password, plus a one-time code for organisers and admins",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10 },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "aasan password",
+          "requirement": "ALTERNATIVE",
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "aasan password",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10 },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "aasan one-time code",
+          "requirement": "CONDITIONAL",
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "aasan one-time code",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "only organisers and admins",
+          "requirement": "REQUIRED",
+          "priority": 10
+        },
+        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20 }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "only organisers and admins",
+      "config": { "condUserRole": "mfa-required", "negate": "false" }
+    }
+  ]
+}

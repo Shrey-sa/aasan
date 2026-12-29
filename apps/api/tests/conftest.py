@@ -11,6 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -18,9 +19,27 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from aasan.main import create_app
 from aasan.shared.config import Settings
 from aasan.shared.db import Database
+from tests.fake_keycloak import FakeKeycloak
 
 API_ROOT = Path(__file__).parents[1]
 SERVER_URL_VARIABLE = "AASAN_TEST_DATABASE_SERVER_URL"
+REDIS_URL_VARIABLE = "AASAN_TEST_REDIS_URL"
+
+
+def make_settings(**changes: str) -> Settings:
+    """Valid settings for a test. The addresses only work if a fixture replaces them."""
+    return Settings.model_validate(
+        {
+            "database_url": "postgresql://user:pw@127.0.0.1:1/aasan",
+            "redis_url": "redis://127.0.0.1:1/0",
+            "public_url": "https://aasan.test",
+            "oidc_issuer": "https://login.test/realms/aasan",
+            "oidc_internal_url": "http://keycloak:8080/realms/aasan",
+            "oidc_client_id": "aasan-api",
+            "oidc_client_secret": "test-client-secret",
+        }
+        | changes
+    )
 
 
 def alembic_config(database_url: str) -> Config:
@@ -67,8 +86,26 @@ async def database(database_url: str) -> AsyncIterator[Database]:
 
 
 @pytest.fixture
-async def app(database_url: str) -> AsyncIterator[FastAPI]:
-    app = create_app(Settings.model_validate({"database_url": database_url}))
+async def redis() -> AsyncIterator[Redis]:
+    """An empty Redis. Uses its own numbered database, never the one used by "make up"."""
+    url = os.environ.get(REDIS_URL_VARIABLE)
+    if url is None:
+        pytest.fail(f'{REDIS_URL_VARIABLE} is not set. Run the tests with "make test".')
+    redis = Redis.from_url(url)
+    await redis.flushdb()
+    yield redis
+    await redis.aclose()
+
+
+@pytest.fixture
+def keycloak() -> FakeKeycloak:
+    return FakeKeycloak(make_settings())
+
+
+@pytest.fixture
+async def app(database_url: str, redis: Redis, keycloak: FakeKeycloak) -> AsyncIterator[FastAPI]:
+    settings = make_settings(database_url=database_url, redis_url=os.environ[REDIS_URL_VARIABLE])
+    app = create_app(settings, keycloak_transport=keycloak.transport)
     async with app.router.lifespan_context(app):
         yield app
 
@@ -76,5 +113,5 @@ async def app(database_url: str) -> AsyncIterator[FastAPI]:
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[httpx2.AsyncClient]:
     transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx2.AsyncClient(transport=transport, base_url="https://aasan.test") as client:
         yield client
