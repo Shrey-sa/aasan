@@ -55,7 +55,8 @@ services:
       KC_HEALTH_ENABLED: "true"
       # Filled into the realm file when it is imported.
       AASAN_OIDC_CLIENT_SECRET: &oidc-client-secret ${AASAN_OIDC_CLIENT_SECRET:-local-only-client-secret}
-      AASAN_PUBLIC_URL: &public-url http://localhost:${AASAN_API_PORT:-8000}
+      # The one address that browsers use. The web app forwards /api to the API.
+      AASAN_PUBLIC_URL: &public-url http://localhost:${AASAN_WEB_PORT:-3000}
     ports:
       - "127.0.0.1:${AASAN_KEYCLOAK_PORT:-8080}:8080"
     volumes:
@@ -120,6 +121,25 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
 
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+      target: runtime
+    image: aasan-web:local
+    environment:
+      AASAN_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${AASAN_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/repo/apps/web/.next/cache:uid=1000"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+
   # Runs the checks with the same versions on every computer. Not started by "make up".
   tools:
     profiles: [tools]
@@ -142,14 +162,18 @@ services:
       - ../../apps/api:/app
       - ../../packages/contracts:/contracts
 
-  # The same for TypeScript.
+  # The same for TypeScript. The port is for "make storybook".
   web-tools:
     profiles: [tools]
     build:
       context: ../..
-      dockerfile: infra/node/Dockerfile
+      dockerfile: apps/web/Dockerfile
+      target: tools
     image: aasan-web-tools:local
+    ports:
+      - "127.0.0.1:6006:6006"
     volumes:
+      - ../../apps/web:/repo/apps/web
       - ../../packages/contracts:/repo/packages/contracts
 
 volumes:

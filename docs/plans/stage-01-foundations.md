@@ -408,28 +408,31 @@ Events are sorted by start time, then ID. The TypeScript client is generated fro
 
 **You learn:** server and client components, nested layouts, and reusable components.
 
-**Files:** `apps/web/src/app/layout.tsx`, one `layout.tsx` each for the public, account, organiser and admin areas, `src/components/*`, `src/lib/api.ts`, `src/lib/session.ts`, `.storybook/*`, `apps/web/Dockerfile`
+**Files:** `apps/web/src/app/layout.tsx`, `src/app/organiser/layout.tsx`, one page each for the public, account, organiser and admin areas, `src/components/*`, `src/lib/api.ts`, `src/lib/session.ts`, `src/lib/current-user.tsx`, `src/proxy.ts`, `.storybook/*`, `apps/web/Dockerfile`
 
 **Provides**
 
 ```ts
 export async function getCurrentUser(): Promise<CurrentUser | null>
-export async function requireUser(role?: Role): Promise<CurrentUser>  // redirects when not allowed
+export async function requireUser(returnTo: string, role?: Role): Promise<CurrentUser>  // redirects when not allowed
 export function useCurrentUser(): CurrentUser | null
-export class ApiError extends Error { code: string; status: number; requestId: string; fields?: Record<string, string> }
+export function useApi(): ApiClient  // tests pass their own
+export class ApiError extends Error { code: string; status: number; requestId: string | undefined; fields: Record<string, string> }
 ```
 
-**Components:** Button, TextField, SelectField, DateTimeField, Table, Pagination, StatusBadge, Dialog, Skeleton, EmptyState, ErrorState, PageHeader. Each has a Storybook page showing its normal, loading, disabled and error states where they apply.
+**Components:** Button, TextField, TextAreaField, SelectField, DateTimeField, Table, Pagination, StatusBadge, Dialog, Skeleton, EmptyState, ErrorState, PageHeader, Poster. Each has a Storybook page showing its normal, loading, disabled and error states where they apply. They use the browser's own dialog and form controls, so no component library is needed yet.
 
-The visual direction is agreed first: two or three designs of the event page are shown to the owner, who picks one. The API remains the real gatekeeper; hiding a page in the browser is only for convenience.
+**Visual direction,** chosen by the owner from three designs: a mix. Events look like posters, and their category decides the colour and pattern. The event list gets a strip of dates in task 9, and choosing seats gets the plan of the hall in stage 2.
+
+The API remains the real gatekeeper; hiding a page in the browser is only for convenience. Each private page checks the visitor itself, because Next.js keeps a layout while people move between its pages.
 
 | Test | Expected result |
 | --- | --- |
 | `redirects signed-out visitors to sign-in` | The original page is remembered |
 | `shows forbidden page to customers in admin area` | No admin data is requested |
 | `sends CSRF token on changes` | Header present on POST and PATCH, absent on GET |
-| `Dialog traps and returns focus` | Keyboard focus returns to the button that opened it |
-| `Pagination marks the current page` | Screen readers announce it |
+| Dialog story | Focus stays inside, then returns to the button that opened it |
+| Pagination story | Screen readers announce the current page |
 | Storybook accessibility run | No axe violations |
 
 **Commit:** `feat: add web app and design system`
