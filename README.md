@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 1 of 11.
+**Status:** stage 1 of 12, task 2 of 11.
 
 ## Run it
 
@@ -20,6 +20,15 @@ The API description is at <http://localhost:8000/docs>. Run `make help` to see e
 On Windows, keep an Ubuntu window open while you use Aasan. Windows stops WSL2, and the containers with it, soon after the last window closes.
 
 The first run downloads images, so it takes longer than later runs.
+
+## Follow one request
+
+Every response has an `X-Request-ID` header, and every log line about that request carries the same ID. In Ubuntu:
+
+```bash
+curl -i http://localhost:8000/nowhere
+docker compose -p aasan logs api | grep PASTE-THE-ID-HERE
+```
 
 ## Read more
 

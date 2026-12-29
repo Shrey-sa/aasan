@@ -31,9 +31,12 @@ RUN python -m pip uninstall --yes --quiet --root-user-action=ignore pip \
     && rm -rf /usr/local/lib/python3.13/ensurepip \
     && useradd --system --uid 10001 --no-create-home aasan
 COPY --from=build /opt/venv /opt/venv
+WORKDIR /app
+COPY alembic.ini ./
+COPY migrations ./migrations
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=5s --timeout=3s --start-period=20s --retries=5 \
     CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
-CMD ["uvicorn", "--factory", "aasan.main:app_from_environment", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "--factory", "aasan.main:app_from_environment", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

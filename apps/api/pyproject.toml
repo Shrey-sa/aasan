@@ -4,8 +4,12 @@ version = "0.1.0"
 description = "Aasan API: ticket booking for high-demand events"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.20,<2",
+    "asyncpg>=0.32,<0.33",
     "fastapi>=0.170,<0.171",
     "pydantic-settings>=2.16,<3",
+    "sqlalchemy[asyncio]>=2.1,<2.2",
+    "structlog>=26.1,<27",
     "uvicorn>=0.58,<0.59",
 ]
 
@@ -15,6 +19,7 @@ dev = [
     "import-linter>=2.18,<3",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
     "ruff>=0.17,<0.18",
 ]
 
@@ -27,6 +32,8 @@ module-name = "aasan"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers --strict-config"
 filterwarnings = ["error"]
 
@@ -41,7 +48,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "S", "SIM", "RUF", "ASY
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "migrations"]
 plugins = ["pydantic.mypy"]
 
 # Module boundaries. These rules keep business code independent of frameworks,
@@ -65,3 +72,9 @@ source_modules = [
     "aasan.catalogue.service",
 ]
 forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "asyncpg", "redis", "httpx", "httpx2"]
+
+[[tool.importlinter.contracts]]
+name = "Shared tools do not import modules"
+type = "forbidden"
+source_modules = ["aasan.shared"]
+forbidden_modules = ["aasan.identity", "aasan.catalogue"]
