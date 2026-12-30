@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "apps/web",
-    "packages/*"
+    "packages/*",
+    "tests/e2e"
   ],
   "engines": {
     "node": ">=24"

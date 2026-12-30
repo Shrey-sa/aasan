@@ -140,6 +140,26 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
 
+  # "make seed": sample events and accounts, then stops. Refuses any other environment.
+  seed:
+    profiles: [tools]
+    image: aasan-api:local
+    command: ["python", "-m", "aasan.seed"]
+    environment:
+      <<: *database
+      AASAN_ENVIRONMENT: local
+      AASAN_OIDC_INTERNAL_URL: http://keycloak:8080/realms/aasan
+      AASAN_KEYCLOAK_ADMIN_PASSWORD: ${AASAN_KEYCLOAK_ADMIN_PASSWORD:-local-only-password}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
   # Runs the checks with the same versions on every computer. Not started by "make up".
   tools:
     profiles: [tools]
@@ -165,7 +185,7 @@ services:
   # The same for TypeScript. The port is for "make storybook".
   web-tools:
     profiles: [tools]
-    build:
+    build: &web-tools
       context: ../..
       dockerfile: apps/web/Dockerfile
       target: tools
@@ -177,6 +197,20 @@ services:
       # The line above would hide the packages that npm installed inside this folder.
       - /repo/apps/web/node_modules
       - ../../packages/contracts:/repo/packages/contracts
+      - ../../tests/e2e:/repo/tests/e2e
+
+  # "make e2e": a real browser goes through the running site, as people do.
+  e2e:
+    profiles: [tools]
+    build: *web-tools
+    image: aasan-web-tools:local
+    command: ["npm", "run", "test", "--workspace", "@aasan/e2e"]
+    # Keycloak and Aasan know themselves as "localhost", so the browser must too.
+    network_mode: host
+    environment:
+      AASAN_URL: *public-url
+    volumes:
+      - ../../tests/e2e:/repo/tests/e2e
 
 volumes:
   postgres-data:

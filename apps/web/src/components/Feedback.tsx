@@ -20,13 +20,24 @@ export function Loading({ label, children }: { label: string; children: ReactNod
 
 interface MessageProps {
   title: string;
+  /** Nothing else is on the page, so this title is its main heading. */
+  isWholePage?: boolean;
   children: ReactNode;
 }
 
-export function EmptyState({ title, children, action }: MessageProps & { action?: ReactNode }) {
+function MessageTitle({ title, isWholePage = false }: Pick<MessageProps, "title" | "isWholePage">) {
+  const Heading = isWholePage ? "h1" : "h2";
+  return <Heading className="font-display text-3xl/none font-semibold">{title}</Heading>;
+}
+
+export function EmptyState({
+  children,
+  action,
+  ...heading
+}: MessageProps & { action?: ReactNode }) {
   return (
     <div className="grid justify-items-start gap-3 bg-wash p-8">
-      <h2 className="font-display text-3xl/none font-semibold">{title}</h2>
+      <MessageTitle {...heading} />
       <p className="max-w-prose">{children}</p>
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -39,13 +50,13 @@ interface ErrorStateProps extends MessageProps {
   onRetry?: () => void;
 }
 
-export function ErrorState({ title, children, requestId, onRetry }: ErrorStateProps) {
+export function ErrorState({ children, requestId, onRetry, ...heading }: ErrorStateProps) {
   return (
     <div
       role="alert"
       className="grid justify-items-start gap-3 border-l-8 border-danger bg-wash p-8"
     >
-      <h2 className="font-display text-3xl/none font-semibold">{title}</h2>
+      <MessageTitle {...heading} />
       <p className="max-w-prose">{children}</p>
       {requestId && (
         <p className="text-base text-ink-soft">

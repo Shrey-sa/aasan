@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
       - run: make up
       - run: curl --fail --silent --show-error http://localhost:8000/healthz
+      - run: make e2e
       - if: failure()
         run: docker compose --env-file .env -f infra/compose/compose.yaml logs
 

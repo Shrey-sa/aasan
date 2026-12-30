@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 10 of 11.
+**Status:** stage 1 of 12 is complete. Next: the seat map and booking.
 
 ## Run it
 
@@ -11,6 +11,7 @@ You need Docker, Git and Make. On Windows, run these commands in Ubuntu (WSL2).
 ```bash
 make setup   # once: creates .env and turns on the secret check
 make up      # start everything
+make seed    # add sample events and accounts
 make check   # formatting, types, module boundaries and tests
 make down    # stop; data is kept
 ```
@@ -23,37 +24,27 @@ The first run downloads images, so it takes longer than later runs.
 
 ## Sign in
 
-1. Open <http://localhost:3000>, choose **Sign in** and then **Register**. Use a made-up email address and a password of at least 12 characters.
-2. You come back to Aasan, signed in. In the browser's developer tools, under **Application > Cookies**, look for `aasan_session`.
-3. Open <http://localhost:3000/api/v1/me> to see who is signed in.
-4. See the session itself, which never leaves the server:
+`make seed` adds 40 invented events and an account for each kind of person. The password is `local-only-password`.
 
-```bash
-docker compose -p aasan exec redis sh -c 'redis-cli --scan --pattern "session:*"'
-```
+| Account | Can do |
+| --- | --- |
+| `customer@aasan.example` | Browse events |
+| `organiser@aasan.example` | Add venues and publish events |
+| `admin@aasan.example` | Approve organisers |
 
-Keycloak's own admin pages are at <http://localhost:8080>. The local user name is `admin` and the password is `local-only-password`. Accounts are lost on `make down`.
+Organisers and admins also need a one-time code. `make seed` shows it, and you can run it as often as you like. A code works once, for 30 seconds.
 
-## Make yourself an admin
+These accounts are public, so the command refuses to run anywhere except the local setup. Keycloak forgets every account on `make down`, and `make seed` brings these three back.
 
-Admins approve organisers. Register first, then run this in Ubuntu with your own email address:
+You can also choose **Sign in** and then **Register** to make an account of your own.
 
-```bash
-docker compose -p aasan exec keycloak bash -c '
-  cd /opt/keycloak/bin
-  ./kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password local-only-password
-  ./kcadm.sh add-roles -r aasan --uusername you@example.com --rolename admin'
-```
-
-Sign in again. Keycloak now asks you to set up a one-time code with an authenticator app on your phone.
+Keycloak's own admin pages are at <http://localhost:8080>. The local user name is `admin` and the password is `local-only-password`.
 
 ## Publish an event
 
-You need two accounts, because nobody can approve their own application. Use a private window for the second one.
+The sample organiser can publish right away: open **Your events > New event**.
 
-1. As the first person, open **your name > Become an organiser** and apply.
-2. As an admin, open **Applications** and approve it. The first person is signed out.
-3. As the first person, sign in again and set up the one-time code. Open **Your events**, add a venue, create an event and publish it.
+To go through the whole story, register a new account and open **your name > Become an organiser**. Then approve it as `admin@aasan.example` in a private window, because nobody can approve their own application. The new organiser is signed out, and sets up a one-time code with an authenticator app at the next sign-in.
 
 To see a form survive the end of a session, fill in a new event, run the command below, and then save. It signs everybody out.
 
@@ -72,9 +63,9 @@ curl -i http://localhost:8000/nowhere
 docker compose -p aasan logs api | grep PASTE-THE-ID-HERE
 ```
 
-## Add sample events
+## Go through the whole site
 
-With Aasan running, `docker compose -p aasan exec api python -m aasan.seed` adds 40 invented events. It refuses to run anywhere except the local setup, and running it twice changes nothing.
+`make e2e` opens the running site in a real browser and does what people do: sign in with a code, apply, approve, publish and cancel. It needs `make up` first, and cancels the events that it creates. After a failure, `tests/e2e/results` holds a recording of every step.
 
 ## See the components
 
@@ -87,4 +78,6 @@ The web app talks to the API through a TypeScript client, which is generated fro
 ## Read more
 
 - [Design document](docs/design.md)
+- [Lesson 1: Foundations](docs/lessons/01-foundations.md), with four ways to break it
+- [Decisions](docs/decisions), and the options we did not choose
 - [Stage 1 plan: Foundations](docs/plans/stage-01-foundations.md)

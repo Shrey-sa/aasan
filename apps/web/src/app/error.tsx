@@ -14,6 +14,7 @@ export default function PageError({ error, retry }: Props) {
   return (
     <Column>
       <ErrorState
+        isWholePage
         title="This page could not be loaded"
         requestId={requestIdOf(error)}
         onRetry={retry}
