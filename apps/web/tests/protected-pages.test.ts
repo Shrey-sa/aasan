@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 const AREAS = { account: "", organiser: ', "organiser"', admin: ', "admin"' };
 
 describe.each(Object.entries(AREAS))("pages under /%s", (area, role) => {
-  const pages = globSync(`src/app/**/${area}/**/page.tsx`);
+  // Folders in brackets, such as "(column)", are not part of the web address.
+  const pages = globSync("src/app/**/page.tsx").filter((page) =>
+    page.replaceAll(/\([^)]+\)\//g, "").startsWith(`src/app/${area}/`),
+  );
 
   it("exist", () => expect(pages).not.toHaveLength(0));
 

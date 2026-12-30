@@ -13,8 +13,11 @@ export type EventDetail = Schemas["EventDetail"];
 export type DayWithEvents = Schemas["DayWithEvents"];
 export type EventStatus = Schemas["EventStatus"];
 export type EventSummary = Schemas["EventSummary"];
+export type OrganiserForReview = Schemas["OrganiserForReview"];
 export type OrganiserStatus = Schemas["OrganiserStatus"];
+export type OwnEvent = Schemas["OwnEvent"];
 export type Role = Schemas["Role"];
+export type Venue = Schemas["VenueDetails"];
 
 export type ApiClient = Client<paths>;
 

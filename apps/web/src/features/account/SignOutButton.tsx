@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { ApiError, read } from "@/lib/api";
 import { useApi } from "@/lib/current-user";
+import { forgetDrafts } from "@/lib/drafts";
 
 /** Signs out here, or in every browser, for example after losing a phone. */
 export function SignOutButton({ everywhere = false }: { everywhere?: boolean }) {
@@ -24,6 +25,7 @@ export function SignOutButton({ everywhere = false }: { everywhere?: boolean }) 
         return;
       }
     }
+    forgetDrafts(); // The next person at this computer must not find them.
     router.replace("/");
     router.refresh(); // Forget the pages that were rendered for this person.
   }

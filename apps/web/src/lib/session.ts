@@ -2,7 +2,7 @@ import "server-only";
 
 import { type ApiClient, createApiClient, type CurrentUser, type Role } from "@aasan/contracts";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import { ApiError, read } from "./api";
@@ -42,4 +42,15 @@ export async function requireUser(returnTo: string, role?: Role): Promise<Curren
   if (!user) redirect(signInAddress(returnTo));
   if (role && !user.roles.includes(role)) redirect("/no-access");
   return user;
+}
+
+/** Show the "not found" page when the API knows no such thing, instead of an error. */
+export async function orNotFound<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (error) {
+    // 422 means that the address does not even contain an ID.
+    if (error instanceof ApiError && [404, 422].includes(error.status)) notFound();
+    throw error;
+  }
 }

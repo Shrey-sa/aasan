@@ -19,7 +19,7 @@ export function buttonStyle(variant: ButtonVariant = "primary") {
 }
 
 type ButtonProps = ComponentProps<"button"> & {
-  variant?: ButtonVariant;
+  variant?: ButtonVariant | undefined;
   /** Work is in progress, so further clicks do nothing. */
   busy?: boolean;
 };

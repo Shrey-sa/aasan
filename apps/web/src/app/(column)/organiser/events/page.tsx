@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/Feedback";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
@@ -25,7 +27,18 @@ export default async function OrganiserEventsPage({
 
   return (
     <>
-      <PageHeader title="Your events" description="Drafts are visible only to you." />
+      <PageHeader
+        title="Your events"
+        description="Drafts are visible only to you."
+        actions={
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/organiser/events/new">New event</ButtonLink>
+            <ButtonLink variant="secondary" href="/organiser/venues">
+              Your venues
+            </ButtonLink>
+          </div>
+        }
+      />
       {events.total === 0 ? (
         <EmptyState title="You have no events yet">
           Add a venue first, then create your first event.
@@ -37,7 +50,17 @@ export default async function OrganiserEventsPage({
             rows={events.items}
             rowKey={(event) => event.id}
             columns={[
-              { header: "Event", cell: (event) => event.title },
+              {
+                header: "Event",
+                cell: (event) => (
+                  <Link
+                    href={`/organiser/events/${event.id}`}
+                    className="font-bold underline underline-offset-4"
+                  >
+                    {event.title}
+                  </Link>
+                ),
+              },
               { header: "Starts", cell: (event) => venueTime(event.starts_at_local) },
               { header: "Venue", cell: ({ venue }) => `${venue.name}, ${venue.city}` },
               { header: "Status", cell: (event) => <StatusBadge status={event.status} /> },

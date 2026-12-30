@@ -465,9 +465,13 @@ The strip of dates needs `GET /events/days`, `GET /events/cities` and a `date` f
 
 **You learn:** forms with shared validation, and handling a session that ends mid-task.
 
-**Files:** `src/app/account/organiser/page.tsx`, `src/app/organiser/events/page.tsx`, `src/app/organiser/events/new/page.tsx`, `src/app/organiser/events/[id]/page.tsx`, `src/app/organiser/venues/page.tsx`, `src/app/admin/organisers/page.tsx`, `src/features/events/EventForm.tsx`, `src/features/events/eventSchema.ts`, `src/features/organisers/ReviewTable.tsx`
+**Files:** `src/app/account/organiser/page.tsx`, `src/app/organiser/events/page.tsx`, `src/app/organiser/events/new/page.tsx`, `src/app/organiser/events/[id]/page.tsx`, `src/app/organiser/venues/page.tsx`, `src/app/admin/organisers/page.tsx`, `src/features/events/EventForm.tsx`, `src/features/events/event-schema.ts`, `src/features/organisers/ReviewTable.tsx`, `src/features/venues/VenueForm.tsx`, `src/features/forms/ApiForm.tsx`, `src/features/forms/ConfirmAction.tsx`, `src/lib/drafts.ts`
 
-**Provides:** `eventSchema`, a Zod schema with the same limits as `EventDraft`, and `EventForm({ initial, venues, onSubmit })`, used for both creating and editing.
+**Provides:** `eventSchema`, a Zod schema with the same limits as `EventDraft`, and `EventForm({ initial, venues, onSubmit })`, used for both creating and editing. `ApiForm` holds the behaviour that every form shares, so each form only lists its fields. `ConfirmAction` does the same for buttons that ask first.
+
+**Drafts:** typed text is kept in `sessionStorage` only when the API answers that the session ended. It belongs to one person and one tab, is given back once, and is removed on sign-out or when somebody else signs in.
+
+**Known limit:** the double-click lock works in one tab. A request that is repeated by the network can still create two drafts. Stage 2 adds idempotency keys, which solve this in the API.
 
 | Test | Expected result |
 | --- | --- |
