@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <CurrentUserProvider user={user}>
           <SiteHeader user={user} />
-          <main className="mx-auto max-w-7xl px-5 pt-8 pb-20 sm:px-8">{children}</main>
+          <main>{children}</main>
         </CurrentUserProvider>
       </body>
     </html>

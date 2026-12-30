@@ -125,6 +125,8 @@ async def test_same_start_time_never_repeats_or_skips(
         ({"city": ""}, "city"),
         ({"city": "x" * 81}, "city"),
         ({"city": "Mum\x00bai"}, "city"),
+        ({"date": "14-02-2027"}, "date"),
+        ({"date": "2027-02-30"}, "date"),
     ],
 )
 async def test_page_limits_and_filters_are_checked(
@@ -175,3 +177,74 @@ async def test_past_event_keeps_its_page(
     clock.advance(days=60)
 
     assert (await client.get(f"{LISTING}/{event['id']}")).status_code == 200
+
+
+async def test_day_filter_uses_the_calendar_at_the_venue(
+    client: httpx2.AsyncClient, ravi: Person
+) -> None:
+    """Just after midnight in Mumbai it is still the day before in London and in UTC."""
+    mumbai, london = await add_venue(ravi), await add_venue(ravi, LONDON)
+    await publish(
+        ravi, mumbai, title="Mumbai, 00:30 on the 15th", starts_at_local="2027-02-15T00:30"
+    )
+    await publish(
+        ravi, london, title="London, 23:30 on the 14th", starts_at_local="2027-02-14T23:30"
+    )
+
+    assert await titles(client, date="2027-02-15") == ["Mumbai, 00:30 on the 15th"]
+    assert await titles(client, date="2027-02-14") == ["London, 23:30 on the 14th"]
+    assert await titles(client, date="2027-02-14", city="Mumbai") == []
+
+
+async def test_days_with_events_are_counted(
+    client: httpx2.AsyncClient, ravi: Person, clock: FakeClock
+) -> None:
+    mumbai, london = await add_venue(ravi), await add_venue(ravi, LONDON)
+    await add_event(ravi, mumbai)  # A draft is not counted.
+    await publish(ravi, mumbai, starts_at_local="2027-02-15T00:30")
+    await publish(ravi, mumbai, starts_at_local="2027-02-15T19:30", category="comedy")
+    await publish(ravi, london, starts_at_local="2027-02-14T23:30")
+
+    async def days(**query: str) -> list[tuple[str, int]]:
+        response = await client.get(f"{LISTING}/days", params=query)
+        assert response.status_code == 200, response.text
+        return [(day["date"], day["count"]) for day in response.json()]
+
+    assert await days() == [("2027-02-14", 1), ("2027-02-15", 2)]
+    assert await days(city="mumbai") == [("2027-02-15", 2)]
+    assert await days(city="mumbai", category="comedy") == [("2027-02-15", 1)]
+
+    clock.advance(days=41, hours=20)  # 15 February, 05:00 UTC: two of them have started.
+    assert await days() == [("2027-02-15", 1)]
+
+
+async def test_cities_with_events_are_listed_once(client: httpx2.AsyncClient, ravi: Person) -> None:
+    mumbai, london = await add_venue(ravi), await add_venue(ravi, LONDON)
+    shouting = await add_venue(ravi, MUMBAI | {"city": "MUMBAI"})
+    empty = await add_venue(ravi, MUMBAI | {"city": "Agra"})
+    await add_event(ravi, empty)
+    for venue in (mumbai, london, shouting):
+        await publish(ravi, venue)
+
+    response = await client.get(f"{LISTING}/cities")
+
+    assert response.status_code == 200
+    assert [city.lower() for city in response.json()] == ["london", "mumbai"]
+
+
+async def test_old_time_zone_names_work(client: httpx2.AsyncClient, ravi: Person) -> None:
+    """Browsers in India still report this one, and not every database knows it."""
+    venue = await add_venue(ravi, MUMBAI | {"timezone": "Asia/Calcutta"})
+    await publish(ravi, venue, starts_at_local="2027-02-15T00:30")
+
+    days = await client.get(f"{LISTING}/days")
+    assert days.json() == [{"date": "2027-02-15", "count": 1}]
+
+
+async def test_day_follows_when_an_event_moves(client: httpx2.AsyncClient, ravi: Person) -> None:
+    event = await add_event(ravi, starts_at_local="2027-02-14T19:30")
+    await ravi.patch(f"{EVENTS}/{event['id']}", {"starts_at_local": "2027-02-20T19:30"})
+    await ravi.post(f"{EVENTS}/{event['id']}/publish")
+
+    assert await titles(client, date="2027-02-14") == []
+    assert await titles(client, date="2027-02-20") == ["Monsoon Jazz"]

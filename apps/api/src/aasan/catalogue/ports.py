@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from aasan.catalogue.domain import Event, EventDetails, EventFilters, EventStatus, Venue
+from aasan.catalogue.domain import Event, EventDay, EventDetails, EventFilters, EventStatus, Venue
 
 
 class OrganiserDirectory(Protocol):
@@ -56,4 +56,14 @@ class PublishedEvents(Protocol):
         self, filters: EventFilters, *, starting_after: datetime, page: int, page_size: int
     ) -> tuple[list[Event], int]:
         """Return one page, soonest first, and the total number."""
+        ...
+
+    async def days(
+        self, filters: EventFilters, *, starting_after: datetime, limit: int
+    ) -> list[EventDay]:
+        """Return the first days that have matching events."""
+        ...
+
+    async def cities(self, *, starting_after: datetime) -> list[str]:
+        """Return each city with coming events once, in alphabetical order."""
         ...

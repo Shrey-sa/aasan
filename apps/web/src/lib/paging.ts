@@ -1,7 +1,10 @@
 const LAST_PAGE = 10_000; // The API's own limit.
 
+/** What people typed after the "?" in the web address. */
+export type Typed = Record<string, string | string[] | undefined>;
+
 /** What Next.js passes to a page as its "searchParams". */
-export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+export type SearchParams = Promise<Typed>;
 
 export function pageNumber(typed: string | string[] | undefined): number {
   const page = Number(typed);

@@ -1,7 +1,7 @@
 """Rules about venues, events and time. No framework imports."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from functools import cache
 from uuid import UUID
@@ -104,6 +104,7 @@ class EventDetails:
     description: str
     category: Category
     starts_at: datetime
+    starts_on: date  # The day on the calendar at the venue.
     sales_open_at: datetime
 
 
@@ -113,6 +114,15 @@ class EventFilters:
 
     city: str | None = None
     category: Category | None = None
+    on: date | None = None  # The day on the calendar at the venue.
+
+
+@dataclass(frozen=True)
+class EventDay:
+    """A day on which something happens, for the strip of dates above the list."""
+
+    date: date
+    count: int
 
 
 # Once people can see an event, only these may change.

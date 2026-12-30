@@ -1,11 +1,12 @@
 """Web addresses for browsing events. Open to everybody."""
 
+import datetime as dt
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +62,22 @@ class EventDetail(EventSummary):
         return cls(**dict(EventSummary.of(event)), description=event.description)
 
 
+class DayWithEvents(BaseModel):
+    date: dt.date
+    count: int
+
+
+def _filters(
+    city: City | None = None,
+    category: Category | None = None,
+    date: Annotated[dt.date | None, Query(description="The day at the venue")] = None,
+) -> EventFilters:
+    return EventFilters(city=city, category=category, on=date)
+
+
+Filters = Annotated[EventFilters, Depends(_filters)]
+
+
 def create_listing_router(
     *, listing_for: Callable[[AsyncSession], EventListingService]
 ) -> APIRouter:
@@ -69,21 +86,31 @@ def create_listing_router(
     @router.get("", responses=errors(422))
     async def list_events(
         db: DbSession,
-        city: City | None = None,
-        category: Category | None = None,
+        filters: Filters,
         page: PageNumber = 1,
         page_size: PageSize = DEFAULT_PAGE_SIZE,
     ) -> Page[EventSummary]:
         """List events that have not started yet, soonest first."""
-        found = await listing_for(db).list_published(
-            EventFilters(city=city, category=category), page=page, page_size=page_size
-        )
+        found = await listing_for(db).list_published(filters, page=page, page_size=page_size)
         return Page(
             items=[EventSummary.of(event) for event in found.items],
             page=found.page,
             page_size=found.page_size,
             total=found.total,
         )
+
+    @router.get("/days", responses=errors(422))
+    async def list_days(db: DbSession, filters: Filters) -> list[DayWithEvents]:
+        """List the coming days that have events, for the same filters except the date."""
+        return [
+            DayWithEvents(date=day.date, count=day.count)
+            for day in await listing_for(db).list_days(filters)
+        ]
+
+    @router.get("/cities")
+    async def list_cities(db: DbSession) -> list[str]:
+        """List the cities that have coming events."""
+        return await listing_for(db).list_cities()
 
     @router.get("/{event_id}", responses=errors(404, 422))
     async def get_event(db: DbSession, event_id: UUID) -> EventDetail:

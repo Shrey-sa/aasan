@@ -81,3 +81,9 @@ export async function read<T>(call: Promise<Answer<T>>): Promise<T> {
 function isOurError(body: unknown): body is ErrorResponse {
   return typeof (body as ErrorResponse | undefined)?.error?.code === "string";
 }
+
+/** The ID that finds a failed request in our logs. It also works in the browser. */
+export function requestIdOf(error: unknown): string | undefined {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" ? digest : undefined;
+}

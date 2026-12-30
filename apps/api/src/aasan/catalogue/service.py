@@ -119,6 +119,7 @@ class CatalogueService:
             description=draft.description,
             category=draft.category,
             starts_at=starts_at,
+            starts_on=draft.starts_at_local.date(),
             sales_open_at=sales_open_at,
         )
 

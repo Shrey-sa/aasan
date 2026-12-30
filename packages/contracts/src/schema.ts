@@ -204,6 +204,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Days
+         * @description List the coming days that have events, for the same filters except the date.
+         */
+        get: operations["list_days_api_v1_events_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cities
+         * @description List the cities that have coming events.
+         */
+        get: operations["list_cities_api_v1_events_cities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{event_id}": {
         parameters: {
             query?: never;
@@ -379,6 +419,16 @@ export interface components {
          * @enum {string}
          */
         Category: "music" | "comedy" | "theatre" | "sports" | "workshop";
+        /** DayWithEvents */
+        DayWithEvents: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Count */
+            count: number;
+        };
         /** ErrorDetails */
         ErrorDetails: {
             /** Code */
@@ -1206,10 +1256,12 @@ export interface operations {
     list_events_api_v1_events_get: {
         parameters: {
             query?: {
-                city?: string | null;
-                category?: components["schemas"]["Category"] | null;
                 page?: number;
                 page_size?: number;
+                city?: string | null;
+                category?: components["schemas"]["Category"] | null;
+                /** @description The day at the venue */
+                date?: string | null;
             };
             header?: never;
             path?: never;
@@ -1233,6 +1285,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_days_api_v1_events_days_get: {
+        parameters: {
+            query?: {
+                city?: string | null;
+                category?: components["schemas"]["Category"] | null;
+                /** @description The day at the venue */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayWithEvents"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_cities_api_v1_events_cities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };
