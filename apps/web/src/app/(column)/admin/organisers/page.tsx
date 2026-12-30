@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/Feedback";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
-import { Table } from "@/components/Table";
+import { ReviewTable } from "@/features/organisers/ReviewTable";
 import { read } from "@/lib/api";
 import { pageCount, pageNumber, type SearchParams } from "@/lib/paging";
 import { requireUser, serverApi } from "@/lib/session";
@@ -17,6 +18,9 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     (await serverApi()).GET("/api/v1/admin/organisers", { params: { query: { page } } }),
   );
 
+  // After deciding on the last one of a page, that page no longer exists.
+  if (page > 1 && applications.items.length === 0) redirect("/admin/organisers");
+
   return (
     <>
       <PageHeader
@@ -27,16 +31,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         <EmptyState title="Nobody is waiting">New applications appear here.</EmptyState>
       ) : (
         <div className="grid gap-8">
-          <Table
-            caption="Applications"
-            rows={applications.items}
-            rowKey={(organiser) => organiser.id}
-            columns={[
-              { header: "Organiser", cell: (organiser) => organiser.name },
-              { header: "Applicant", cell: ({ applicant }) => applicant.display_name },
-              { header: "Email", cell: ({ applicant }) => applicant.email },
-            ]}
-          />
+          <ReviewTable applications={applications.items} />
           <Pagination
             page={page}
             pageCount={pageCount(applications)}

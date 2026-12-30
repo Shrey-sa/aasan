@@ -1,6 +1,5 @@
 import type { EventDetail } from "@aasan/contracts";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
 import { Column } from "@/components/Column";
@@ -9,8 +8,8 @@ import { EventGridSkeleton } from "@/features/events/EventGrid";
 import { EventHero } from "@/features/events/EventHero";
 import { NEARBY_COUNT, NearbyEvents } from "@/features/events/NearbyEvents";
 import { OptionalBoundary } from "@/features/events/SectionBoundary";
-import { ApiError, read } from "@/lib/api";
-import { serverApi } from "@/lib/session";
+import { read } from "@/lib/api";
+import { orNotFound, serverApi } from "@/lib/session";
 import { venueTime } from "@/lib/time";
 
 interface Props {
@@ -19,14 +18,9 @@ interface Props {
 
 /** The title and the page both need the event, but the API is asked only once. */
 const getEvent = cache(async (id: string): Promise<EventDetail> => {
-  try {
-    const api = await serverApi();
-    return await read(api.GET("/api/v1/events/{event_id}", { params: { path: { event_id: id } } }));
-  } catch (error) {
-    // 422 means that the address does not even contain an ID.
-    if (error instanceof ApiError && [404, 422].includes(error.status)) notFound();
-    throw error;
-  }
+  const api = await serverApi();
+  const path = { event_id: id };
+  return orNotFound(read(api.GET("/api/v1/events/{event_id}", { params: { path } })));
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

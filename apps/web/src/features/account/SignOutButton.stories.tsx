@@ -29,6 +29,7 @@ type Story = StoryObj<typeof meta>;
 export const ThisBrowser: Story = {
   beforeEach: () => {
     send.mockResolvedValue(new Response(null, { status: 204 }));
+    sessionStorage.setItem("aasan-draft:asha:new-event", "{}");
   },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Sign out" }));
@@ -37,6 +38,7 @@ export const ThisBrowser: Story = {
     await expect(request.url).toBe("http://aasan.test/api/v1/auth/logout");
     await waitFor(() => expect(getRouter().replace).toHaveBeenCalledWith("/"));
     await expect(getRouter().refresh).toHaveBeenCalled();
+    await expect(sessionStorage.getItem("aasan-draft:asha:new-event")).toBeNull();
   },
 };
 

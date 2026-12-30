@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 9 of 11.
+**Status:** stage 1 of 12, task 10 of 11.
 
 ## Run it
 
@@ -46,6 +46,20 @@ docker compose -p aasan exec keycloak bash -c '
 ```
 
 Sign in again. Keycloak now asks you to set up a one-time code with an authenticator app on your phone.
+
+## Publish an event
+
+You need two accounts, because nobody can approve their own application. Use a private window for the second one.
+
+1. As the first person, open **your name > Become an organiser** and apply.
+2. As an admin, open **Applications** and approve it. The first person is signed out.
+3. As the first person, sign in again and set up the one-time code. Open **Your events**, add a venue, create an event and publish it.
+
+To see a form survive the end of a session, fill in a new event, run the command below, and then save. It signs everybody out.
+
+```bash
+docker compose -p aasan exec redis redis-cli flushdb
+```
 
 After a change to `infra/keycloak`, run `make down` and then `make up`, because Keycloak reads that file only when it starts empty.
 

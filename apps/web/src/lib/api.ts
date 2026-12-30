@@ -82,6 +82,14 @@ function isOurError(body: unknown): body is ErrorResponse {
   return typeof (body as ErrorResponse | undefined)?.error?.code === "string";
 }
 
+/**
+ * Whether signing in again solves it: the session ended, or another tab started a new one,
+ * so that this page holds the old secret for changes.
+ */
+export function needsSignIn(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.code === "csrf_failed");
+}
+
 /** The ID that finds a failed request in our logs. It also works in the browser. */
 export function requestIdOf(error: unknown): string | undefined {
   const digest = (error as { digest?: unknown } | null)?.digest;
