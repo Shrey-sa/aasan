@@ -6,6 +6,9 @@
 !packages
 apps/*
 !apps/web
+!tests
+tests/*
+!tests/e2e
 **/node_modules
 **/.next
 **/storybook-static

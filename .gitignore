@@ -11,3 +11,6 @@ node_modules/
 next-env.d.ts
 storybook-static/
 *.tsbuildinfo
+
+# What the browser tests leave behind, such as sessions and traces.
+tests/e2e/results/

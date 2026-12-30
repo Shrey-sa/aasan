@@ -1,0 +1,22 @@
+{
+  "name": "@aasan/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "prettier --check . && eslint --max-warnings 0 . && tsc",
+    "test": "playwright test"
+  },
+  "prettier": {
+    "printWidth": 100
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0"
+  }
+}

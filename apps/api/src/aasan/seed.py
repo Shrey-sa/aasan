@@ -1,20 +1,23 @@
-"""Fills the local setup with sample events, so that there is something to look at.
-
-Run it with: docker compose -p aasan exec api python -m aasan.seed
-"""
+"""Fills the local setup with sample events and accounts. Run it with "make seed"."""
 
 import asyncio
 import os
 import sys
+import time as system_time
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from uuid import UUID
 
+import httpx2
+from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from aasan import sample_accounts
 from aasan.catalogue.domain import Category, EventDraft
 from aasan.catalogue.repository import PostgresEventRepository, PostgresVenueRepository
 from aasan.catalogue.service import CatalogueService
 from aasan.shared.clock import Clock, SystemClock
-from aasan.shared.config import DatabaseSettings, load_settings
+from aasan.shared.config import DatabaseSettings, WebAddress, load_settings
 from aasan.shared.db import Database
 
 # Belongs to nobody who can sign in, so sample events cannot be changed by accident.
@@ -94,6 +97,12 @@ DESCRIPTIONS = {
 }
 
 
+class SeedSettings(DatabaseSettings):
+    oidc_internal_url: WebAddress
+    # Only this program gets it. The API must never hold the password of Keycloak's admin.
+    keycloak_admin_password: SecretStr
+
+
 @dataclass(frozen=True)
 class SampleOrganiser:
     """Stands in for the identity module, which would ask who is signed in."""
@@ -102,15 +111,19 @@ class SampleOrganiser:
         return user_id
 
 
+def _catalogue(session: AsyncSession, clock: Clock) -> CatalogueService:
+    return CatalogueService(
+        organisers=SampleOrganiser(),
+        venues=PostgresVenueRepository(session),
+        events=PostgresEventRepository(session),
+        clock=clock,
+    )
+
+
 async def add_sample_events(database: Database, clock: Clock) -> int:
     """Add the events through the normal service, so that every normal rule applies."""
     async with database.session() as session, session.begin():
-        catalogue = CatalogueService(
-            organisers=SampleOrganiser(),
-            venues=PostgresVenueRepository(session),
-            events=PostgresEventRepository(session),
-            clock=clock,
-        )
+        catalogue = _catalogue(session, clock)
         if await catalogue.list_venues(SAMPLE_ORGANISER):
             return 0
 
@@ -136,17 +149,57 @@ async def add_sample_events(database: Database, clock: Clock) -> int:
         return len(EVENTS)
 
 
+async def add_sample_venue(database: Database, clock: Clock, organiser_id: UUID) -> None:
+    """Give the sample organiser a place, so that they can create an event right away."""
+    async with database.session() as session, session.begin():
+        catalogue = _catalogue(session, clock)
+        if not await catalogue.list_venues(organiser_id):
+            await catalogue.add_venue(
+                organiser_id, name="The Lily Pad", city="Pune", timezone=TIMEZONE
+            )
+
+
+def describe_accounts(now: float) -> str:
+    lines = [
+        f"  {account.email:<25}"
+        + (
+            sample_accounts.one_time_code(sample_accounts.OTP_KEY, now)
+            if account.needs_code
+            else ""
+        )
+        for account in sample_accounts.ACCOUNTS
+    ]
+    return "\n".join(
+        [
+            f"Sample accounts. The password is {sample_accounts.PASSWORD}, then the code if shown:",
+            *(line.rstrip() for line in lines),
+            'A code works once, for 30 seconds. Run "make seed" again for a new one.',
+        ]
+    )
+
+
 async def main() -> None:
     # Read directly: the setting has a default, and forgetting it must not count as "local".
     if os.environ.get("AASAN_ENVIRONMENT") != "local":
         sys.exit("Sample data is only for the local setup. Nothing was added.")
 
-    database = Database(str(load_settings(DatabaseSettings).database_url))
+    settings = load_settings(SeedSettings)
+    clock = SystemClock()
+    database = Database(str(settings.database_url))
     try:
-        added = await add_sample_events(database, SystemClock())
+        added = await add_sample_events(database, clock)
+        async with httpx2.AsyncClient(timeout=30) as client:
+            await sample_accounts.add_accounts(
+                client,
+                settings.oidc_internal_url,
+                admin_password=settings.keycloak_admin_password.get_secret_value(),
+            )
+        organiser_id = await sample_accounts.approve_organiser(database)
+        await add_sample_venue(database, clock, organiser_id)
     finally:
         await database.dispose()
     print(f"Added {added} sample events." if added else "The sample events are already there.")
+    print(describe_accounts(system_time.time()))
 
 
 if __name__ == "__main__":

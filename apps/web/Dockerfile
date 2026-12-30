@@ -5,6 +5,7 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
+COPY tests/e2e/package.json tests/e2e/
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
 # Used by "make check", "make contracts" and "make storybook".

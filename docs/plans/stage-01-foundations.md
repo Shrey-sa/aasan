@@ -489,7 +489,7 @@ The strip of dates needs `GET /events/days`, `GET /events/cities` and a `date` f
 
 **You learn:** testing the whole system as a user, and releasing a version.
 
-**Files:** `tests/e2e/*.spec.ts`, sample accounts in `apps/api/src/aasan/seed.py`, `README.md`, `docs/lessons/01-foundations.md`, `docs/decisions/0001-modular-application.md`, `0002-server-side-sessions.md`, `0003-organiser-approval.md`
+**Files:** `tests/e2e/*.spec.ts`, `apps/api/src/aasan/sample_accounts.py`, used by `seed.py`, `README.md`, `docs/lessons/01-foundations.md`, `docs/decisions/0001-modular-application.md`, `0002-server-side-sessions.md`, `0003-organiser-approval.md`
 
 `make up` starts everything and `make seed` adds a customer, an organiser and an admin to the 40 events from task 9. The sample accounts exist only in the local setup, and `seed.py` refuses to run in any other environment.
 
@@ -500,6 +500,8 @@ The strip of dates needs `GET /events/days`, `GET /events/cities` and a `date` f
 | `organiser cannot open another's event` | Not found, in the browser and through the API |
 | `main pages pass accessibility checks` | No axe violations |
 | `seed refuses production` | Exits with an error and adds nothing |
+
+**Sample accounts** have fixed IDs. Keycloak forgets them on `make down`, but our database does not, so the same organiser is found again after the next `make seed`.
 
 **Finish:** merge, confirm the checks pass on `main`, then tag `stage-01`.
 

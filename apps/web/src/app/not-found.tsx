@@ -10,6 +10,7 @@ export default function NotFound() {
   return (
     <Column>
       <EmptyState
+        isWholePage
         title="This page does not exist"
         action={<ButtonLink href="/">See what’s on</ButtonLink>}
       >

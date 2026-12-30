@@ -4,7 +4,7 @@ TOOLS := $(COMPOSE) run --rm --build tools
 WEB_TOOLS := $(COMPOSE) run --rm --build web-tools
 SCAN := docker run --rm -v "$(CURDIR):/repo:ro"
 
-.PHONY: help setup up down logs check test contracts storybook format test-secrets scan
+.PHONY: help setup up down logs check test seed e2e contracts storybook format test-secrets scan
 
 help: ## Show these commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-13s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ check: .env ## Run every code check and test
 
 test: .env ## Run the tests only
 	$(TOOLS) pytest
+
+seed: .env ## Add sample events and accounts, and show the accounts
+	$(COMPOSE) run --rm seed
+
+e2e: seed ## Go through the running site in a real browser
+	$(COMPOSE) run --rm --build e2e
 
 contracts: .env ## Rewrite the API description and its TypeScript client
 	$(TOOLS) python -m scripts.describe_api
