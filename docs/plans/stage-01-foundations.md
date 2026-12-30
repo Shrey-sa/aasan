@@ -441,20 +441,25 @@ The API remains the real gatekeeper; hiding a page in the browser is only for co
 
 **You learn:** server rendering, streaming with Suspense, loading skeletons and error boundaries.
 
-**Files:** `src/app/(public)/page.tsx`, `src/app/(public)/events/[id]/page.tsx`, with `loading.tsx`, `error.tsx` and `not-found.tsx`; `src/features/events/EventCard.tsx`, `EventFilters.tsx`, `EventTime.tsx`
+**Files:** `src/app/(column)/page.tsx`, `src/app/events/[id]/page.tsx`, `src/features/events/*`, `src/lib/event-filters.ts`, `src/lib/time.ts`; in the API `catalogue/listing.py`, `listing_routes.py`, `repository.py` and `aasan/seed.py`
 
-Filters and page number live in the web address, so a filtered list can be shared. Descriptions are shown as plain text.
+Filters and page number live in the web address, so a filtered list can be shared. Descriptions are shown as plain text. The event list and the event itself are in the first HTML, so they need no JavaScript. Only the other events in the same city are streamed in later.
+
+The strip of dates needs `GET /events/days`, `GET /events/cities` and a `date` filter. The day is the one on the calendar at the venue. It is saved with the event, because not every database knows every time zone.
 
 | Test | Expected result |
 | --- | --- |
+| `test_day_filter_uses_the_calendar_at_the_venue` | 00:30 in Mumbai belongs to the new day |
+| `test_old_time_zone_names_work` | `Asia/Calcutta` cannot break the list, even if the database does not know it |
 | `lists events without JavaScript` | Event titles are in the first HTML response |
 | `changing a filter returns to page 1` | The address updates |
 | `shows venue time and its zone` | “7:30 pm IST” even when the visitor is elsewhere |
 | `shows script tags as text` | `<script>` in a description does not run |
+| `does not wait for the other events` | The event is readable while the rest loads |
 | `empty results explain what to do` | A “Clear filters” button appears |
 | `failed request offers retry with request ID` | The rest of the page still works |
 
-**Commit:** `feat: add event pages`
+**Commit:** `feat: add event pages and sample events`
 
 ## Task 10: Organiser and admin screens
 
@@ -480,9 +485,9 @@ Filters and page number live in the web address, so a filtered list can be share
 
 **You learn:** testing the whole system as a user, and releasing a version.
 
-**Files:** `tests/e2e/*.spec.ts`, `apps/api/src/aasan/seed.py`, `README.md`, `docs/lessons/01-foundations.md`, `docs/decisions/0001-modular-application.md`, `0002-server-side-sessions.md`, `0003-organiser-approval.md`
+**Files:** `tests/e2e/*.spec.ts`, sample accounts in `apps/api/src/aasan/seed.py`, `README.md`, `docs/lessons/01-foundations.md`, `docs/decisions/0001-modular-application.md`, `0002-server-side-sessions.md`, `0003-organiser-approval.md`
 
-`make up` starts everything and `make seed` adds a customer, an organiser, an admin and 40 events. The sample accounts exist only in the local setup, and `seed.py` refuses to run in any other environment.
+`make up` starts everything and `make seed` adds a customer, an organiser and an admin to the 40 events from task 9. The sample accounts exist only in the local setup, and `seed.py` refuses to run in any other environment.
 
 | Test | Expected result |
 | --- | --- |

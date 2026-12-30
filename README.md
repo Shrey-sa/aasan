@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 8 of 11.
+**Status:** stage 1 of 12, task 9 of 11.
 
 ## Run it
 
@@ -57,6 +57,10 @@ Every response has an `X-Request-ID` header, and every log line about that reque
 curl -i http://localhost:8000/nowhere
 docker compose -p aasan logs api | grep PASTE-THE-ID-HERE
 ```
+
+## Add sample events
+
+With Aasan running, `docker compose -p aasan exec api python -m aasan.seed` adds 40 invented events. It refuses to run anywhere except the local setup, and running it twice changes nothing.
 
 ## See the components
 

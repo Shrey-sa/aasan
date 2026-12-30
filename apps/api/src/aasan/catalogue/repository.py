@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ColumnElement,
+    Date,
     DateTime,
     ForeignKeyConstraint,
     Index,
@@ -24,7 +25,15 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aasan.catalogue.domain import Category, Event, EventDetails, EventFilters, EventStatus, Venue
+from aasan.catalogue.domain import (
+    Category,
+    Event,
+    EventDay,
+    EventDetails,
+    EventFilters,
+    EventStatus,
+    Venue,
+)
 from aasan.shared.db import metadata
 
 # organiser_id has no foreign key. Organisers belong to the identity module, and keeping
@@ -51,6 +60,9 @@ events = Table(
     Column("description", Text, nullable=False),
     Column("category", Text, nullable=False),
     Column("starts_at", DateTime(timezone=True), nullable=False),
+    # The day on the calendar at the venue. Saved, because working it out here would need a
+    # database that knows every time zone, and not every database does.
+    Column("starts_on", Date, nullable=False),
     Column("sales_open_at", DateTime(timezone=True), nullable=False),
     Column("status", Text, nullable=False, server_default=EventStatus.DRAFT),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
@@ -69,6 +81,8 @@ events = Table(
 
 
 _IS_PUBLISHED = events.c.status == EventStatus.PUBLISHED
+
+_EVENTS_AND_VENUES = events.join(venues, venues.c.id == events.c.venue_id)
 
 
 class PostgresVenueRepository:
@@ -170,13 +184,7 @@ class PostgresPublishedEvents:
     async def page_published(
         self, filters: EventFilters, *, starting_after: datetime, page: int, page_size: int
     ) -> tuple[list[Event], int]:
-        wanted: list[ColumnElement[bool]] = [_IS_PUBLISHED, events.c.starts_at > starting_after]
-        if filters.city is not None:
-            wanted.append(func.lower(venues.c.city) == func.lower(filters.city))
-        if filters.category is not None:
-            wanted.append(events.c.category == filters.category)
-
-        matching = _with_venue().where(*wanted)
+        matching = _with_venue().where(*_matching(filters, starting_after))
         total = await self._session.scalar(select(func.count()).select_from(matching.subquery()))
         rows = await self._session.execute(
             # The ID settles the order of events that start together. Without it, the
@@ -187,6 +195,44 @@ class PostgresPublishedEvents:
         )
         return [_event(row) for row in rows.mappings()], total or 0
 
+    async def days(
+        self, filters: EventFilters, *, starting_after: datetime, limit: int
+    ) -> list[EventDay]:
+        rows = await self._session.execute(
+            select(events.c.starts_on.label("date"), func.count().label("count"))
+            .select_from(_EVENTS_AND_VENUES)
+            .where(*_matching(filters, starting_after))
+            .group_by(events.c.starts_on)
+            .order_by(events.c.starts_on)
+            .limit(limit)
+        )
+        return [EventDay(**row) for row in rows.mappings()]
+
+    async def cities(self, *, starting_after: datetime) -> list[str]:
+        # Organisers type the city, so "Mumbai" and "MUMBAI" are the same one. The
+        # highest spelling is the one with small letters.
+        same_city = func.lower(venues.c.city)
+        names = await self._session.scalars(
+            select(func.max(venues.c.city))
+            .select_from(_EVENTS_AND_VENUES)
+            .where(*_matching(EventFilters(), starting_after))
+            .group_by(same_city)
+            .order_by(same_city)
+        )
+        return list(names)
+
+
+def _matching(filters: EventFilters, starting_after: datetime) -> list[ColumnElement[bool]]:
+    """Published, still to come and what the customer asked for."""
+    wanted: list[ColumnElement[bool]] = [_IS_PUBLISHED, events.c.starts_at > starting_after]
+    if filters.city is not None:
+        wanted.append(func.lower(venues.c.city) == func.lower(filters.city))
+    if filters.category is not None:
+        wanted.append(events.c.category == filters.category)
+    if filters.on is not None:
+        wanted.append(events.c.starts_on == filters.on)
+    return wanted
+
 
 def _columns(details: EventDetails) -> dict[str, Any]:
     return {
@@ -195,6 +241,7 @@ def _columns(details: EventDetails) -> dict[str, Any]:
         "description": details.description,
         "category": details.category,
         "starts_at": details.starts_at,
+        "starts_on": details.starts_on,
         "sales_open_at": details.sales_open_at,
     }
 
@@ -205,7 +252,7 @@ def _with_venue() -> Select[Any]:
         venues.c.name.label("venue_name"),
         venues.c.city.label("venue_city"),
         venues.c.timezone.label("venue_timezone"),
-    ).join(venues, venues.c.id == events.c.venue_id)
+    ).select_from(_EVENTS_AND_VENUES)
 
 
 def _own_event(organiser_id: UUID, event_id: UUID | None) -> Select[Any]:

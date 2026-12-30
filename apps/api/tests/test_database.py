@@ -1,3 +1,7 @@
+import asyncio
+from datetime import date
+from typing import Any
+
 import httpx2
 import pytest
 from alembic import command
@@ -61,6 +65,34 @@ async def test_failed_save_is_never_reported_as_success(
 
     assert response.status_code == 500
     assert await count_notes(database) == 1
+
+
+def test_day_is_filled_in_for_events_that_exist(empty_database_url: str) -> None:
+    """Also for a venue whose time zone the database itself may not know."""
+    config = alembic_config(empty_database_url)
+    command.upgrade(config, "0004")
+
+    async def run(statement: str) -> list[Any]:
+        database = Database(empty_database_url)
+        async with database.session() as session, session.begin():
+            rows = list(await session.scalars(text(statement)))
+        await database.dispose()
+        return rows
+
+    asyncio.run(
+        run(
+            "WITH v AS (INSERT INTO venues (organiser_id, name, city, timezone)"
+            " VALUES (gen_random_uuid(), 'Hall', 'Mumbai', 'Asia/Calcutta')"
+            " RETURNING id, organiser_id)"
+            " INSERT INTO events (organiser_id, venue_id, title, description, category,"
+            " starts_at, sales_open_at) SELECT organiser_id, id, 'Late show', '', 'music',"
+            " '2027-02-14 19:00+00', '2027-01-01 00:00+00' FROM v RETURNING id"
+        )
+    )
+    command.upgrade(config, "head")
+
+    # 19:00 in UTC is 00:30 on the next day in Mumbai.
+    assert asyncio.run(run("SELECT starts_on FROM events")) == [date(2027, 2, 15)]
 
 
 def test_migrations_up_down_up(empty_database_url: str) -> None:

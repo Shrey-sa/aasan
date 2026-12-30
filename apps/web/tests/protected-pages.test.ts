@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const AREAS = { account: "", organiser: ', "organiser"', admin: ', "admin"' };
 
 describe.each(Object.entries(AREAS))("pages under /%s", (area, role) => {
-  const pages = globSync(`src/app/${area}/**/page.tsx`);
+  const pages = globSync(`src/app/**/${area}/**/page.tsx`);
 
   it("exist", () => expect(pages).not.toHaveLength(0));
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import ApplicationsPage from "@/app/admin/organisers/page";
+import ApplicationsPage from "@/app/(column)/admin/organisers/page";
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (original) => ({

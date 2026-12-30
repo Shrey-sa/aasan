@@ -10,6 +10,7 @@ export type Category = Schemas["Category"];
 export type CurrentUser = Schemas["Me"];
 export type ErrorResponse = Schemas["ErrorResponse"];
 export type EventDetail = Schemas["EventDetail"];
+export type DayWithEvents = Schemas["DayWithEvents"];
 export type EventStatus = Schemas["EventStatus"];
 export type EventSummary = Schemas["EventSummary"];
 export type OrganiserStatus = Schemas["OrganiserStatus"];
