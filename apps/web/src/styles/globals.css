@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: Khand, "Arial Narrow", sans-serif;
+  --font-sans: Mukta, system-ui, sans-serif;
+
+  --color-*: initial;
+  --color-ink: #2b0b3f;
+  --color-ink-soft: #6a5576;
+  --color-line: #ddd3e3;
+  --color-wash: #f6f2f8;
+  --color-paper: #ffffff;
+  --color-danger: #b3261e;
+
+  /* Each kind of event has its own colour, and a darker one for its pattern. */
+  --color-music: #f7b500;
+  --color-music-mark: #d9331f;
+  --color-comedy: #ff6a4d;
+  --color-comedy-mark: #ffd9c9;
+  --color-theatre: #0d7a5f;
+  --color-theatre-mark: #0a5f4a;
+  --color-sports: #a8dcef;
+  --color-sports-mark: #ffffff;
+  --color-workshop: #3558e0;
+  --color-workshop-mark: #86a0ff;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-lg text-ink;
+  }
+
+  /* The outline takes the colour of the text, so it is visible on every background. */
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

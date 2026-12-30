@@ -2,7 +2,7 @@
 
 A ticket booking platform for high-demand events, built to learn production system design and applied AI.
 
-**Status:** stage 1 of 12, task 7 of 11.
+**Status:** stage 1 of 12, task 8 of 11.
 
 ## Run it
 
@@ -15,7 +15,7 @@ make check   # formatting, types, module boundaries and tests
 make down    # stop; data is kept
 ```
 
-The API description is at <http://localhost:8000/docs>. Run `make help` to see every command.
+Open Aasan at <http://localhost:3000>. The API description is at <http://localhost:8000/docs>. Run `make help` to see every command.
 
 On Windows, keep an Ubuntu window open while you use Aasan. Windows stops WSL2, and the containers with it, soon after the last window closes.
 
@@ -23,9 +23,9 @@ The first run downloads images, so it takes longer than later runs.
 
 ## Sign in
 
-1. Open <http://localhost:8000/api/v1/auth/login?return_to=/docs> and choose **Register**. Use a made-up email address and a password of at least 12 characters.
-2. You come back to the API description, signed in. In the browser's developer tools, under **Application > Cookies**, look for `aasan_session`.
-3. Open <http://localhost:8000/api/v1/me> to see who is signed in.
+1. Open <http://localhost:3000>, choose **Sign in** and then **Register**. Use a made-up email address and a password of at least 12 characters.
+2. You come back to Aasan, signed in. In the browser's developer tools, under **Application > Cookies**, look for `aasan_session`.
+3. Open <http://localhost:3000/api/v1/me> to see who is signed in.
 4. See the session itself, which never leaves the server:
 
 ```bash
@@ -57,6 +57,10 @@ Every response has an `X-Request-ID` header, and every log line about that reque
 curl -i http://localhost:8000/nowhere
 docker compose -p aasan logs api | grep PASTE-THE-ID-HERE
 ```
+
+## See the components
+
+`make storybook` shows every component in all its states at <http://localhost:6006>. The same pages are tests: `make check` opens each one in a real browser and looks for accessibility problems.
 
 ## Change the API
 

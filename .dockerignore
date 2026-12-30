@@ -1,5 +1,12 @@
-# Only infra/node/Dockerfile is built from this folder, and it needs nothing else.
+# Only apps/web/Dockerfile is built from this folder.
 *
 !package.json
 !package-lock.json
-!packages/*/package.json
+!apps
+!packages
+apps/*
+!apps/web
+**/node_modules
+**/.next
+**/storybook-static
+**/.env*
